@@ -1,9 +1,12 @@
 # dblitz
 
-[![Checks][checks-badge]][checks-url]
-
 A fast, read-only browser for SQLite, Parquet, CSV and JSON files. Built with Tauri,
 Svelte, and Rust.
+
+[![CI status on main](https://img.shields.io/github/actions/workflow/status/tstone-1/dblitz/checks.yml?branch=main&style=flat&label=CI)](https://github.com/tstone-1/dblitz/actions/workflows/checks.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/github/v/release/tstone-1/dblitz?style=flat&color=356a96&label=release)](https://github.com/tstone-1/dblitz/releases/latest)
+[![Supported platforms: Windows, macOS, Linux](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS%20%7C%20Linux-59636e?style=flat)](#install)
+[![MIT license](https://img.shields.io/badge/license-MIT-59636e?style=flat)](LICENSE)
 
 ![Browse Data: a 2,500-row customers table filtered to one country and sorted by join date](docs/images/browse.png)
 
@@ -509,7 +512,5 @@ not a public issue.
 
 MIT — see [LICENSE](LICENSE).
 
-[checks-badge]: https://github.com/tstone-1/dblitz/actions/workflows/checks.yml/badge.svg
-[checks-url]: https://github.com/tstone-1/dblitz/actions/workflows/checks.yml
 [db4s-prefetch]: https://github.com/sqlitebrowser/sqlitebrowser/blob/6cba47ef/src/Settings.cpp#L150-L152
 [db4s-rowloader]: https://github.com/sqlitebrowser/sqlitebrowser/blob/6cba47ef/src/RowLoader.cpp#L204-L229
