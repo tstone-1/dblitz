@@ -5,6 +5,22 @@ All notable changes to dblitz will be documented in this file.
 Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 (e.g., `26.4.0` = first April 2026 release).
 
+## [26.12.0] - 2026-12-04
+
+### Fixed
+
+- Updated the Rust dependency `pin-project-lite` to 0.2.19, which fixes a
+  memory-safety bug in the withdrawn 0.2.18 release.
+
+### Changed
+
+- Updated Tauri to 2.13. On Linux it moves the window toolkit bindings to GTK 0.19 and
+  GLib 0.22, which leaves the unmaintained `proc-macro-error` and the unsound GLib 0.18
+  iterator behind.
+- Updated other Rust and frontend dependencies within their ranges, among them
+  `tauri-plugin-dialog` 2.9.0, `hyper` 1.13.0, `vite` 8.4.0, `svelte` 5.59.2 and
+  CodeMirror.
+
 ## [26.11.1] - 2026-11-24
 
 ### Fixed

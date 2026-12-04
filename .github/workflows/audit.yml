@@ -64,19 +64,12 @@ jobs:
         run: |
           set -euo pipefail
           allowed='[
-            "RUSTSEC-2024-0370",
-            "RUSTSEC-2024-0429",
             "RUSTSEC-2026-0370",
             "RUSTSEC-2026-0371",
             "RUSTSEC-2026-0372",
             "RUSTSEC-2026-0543"
           ]'
           # Why each one is allowed:
-          # RUSTSEC-2024-0370  proc-macro-error, unmaintained. A build-time
-          #                    macro under glib-macros and gtk3-macros, the GTK 3
-          #                    stack of Tauri's Linux webview. Nothing of it runs.
-          # RUSTSEC-2024-0429  glib 0.18, unsound `VariantStrIter`. The same GTK 3
-          #                    stack, Linux only; dblitz never iterates a GVariant.
           # RUSTSEC-2026-0370  zvariant, unmaintained.
           # RUSTSEC-2026-0371  zbus_names, unmaintained.
           # RUSTSEC-2026-0372  zvariant_derive, unmaintained. The three come with
