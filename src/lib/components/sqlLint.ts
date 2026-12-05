@@ -32,7 +32,7 @@ import {
 } from "./sqlCompletion";
 
 /** What Execute runs: the selection, the statement at the cursor, or all. */
-export type RunnableKind = "selection" | "statement" | "all";
+type RunnableKind = "selection" | "statement" | "all";
 
 export interface RunnableRange {
   text: string;
@@ -208,7 +208,7 @@ export function problemRange(
 
 /** Candidate names for a missing one: for a column, the columns of the tables
  *  the statement names come first. */
-export function candidatesFor(kind: MissingKind, schema: SqlSchema, statement: string): string[] {
+function candidatesFor(kind: MissingKind, schema: SqlSchema, statement: string): string[] {
   const tables = Object.keys(schema.columns);
   if (kind === "table") return tables;
   if (kind === "function") return functionsFor(schema.engine).map((f) => f.name);
@@ -227,7 +227,7 @@ export function diagnosticFor(
   const range = problemRange(text, check.error, check.offset);
   const missing = missingName(check.error);
   const token = text.slice(range.from, range.to);
-  const name = /^["\x60\[]/.test(token) ? unquoteIdent(token) : missing?.name;
+  const name = /^["\x60[]/.test(token) ? unquoteIdent(token) : missing?.name;
   const actions: Action[] = missing && name
     ? suggestNames(name, candidatesFor(missing.kind, schema, text)).map((name) => ({
         name: `Replace with ${name}`,

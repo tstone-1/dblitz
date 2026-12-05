@@ -83,7 +83,7 @@
   // owns the "did we already auto-select for this open?" bookkeeping.
   const checkAutoSelect = createAutoSelectFirstTable((name) => {
     sidebarCollapsed = true;
-    selectTable(name);
+    void selectTable(name);
   });
 
   // BrowseData used to keep selectedTable/columns/totalRows/the row
@@ -147,10 +147,6 @@
       visibleColumns(allColsOrderedList, getTableConfig(selectedTable).hidden_columns),
     );
   });
-
-  function allColsOrdered(): string[] {
-    return allColsOrderedList;
-  }
 
   function visCols(): string[] {
     return visColsList;

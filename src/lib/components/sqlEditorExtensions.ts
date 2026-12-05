@@ -98,7 +98,7 @@ export function buildTheme(dark: boolean): Extension {
 }
 
 /** Syntax highlighting colors, driven by the app's CSS variables. */
-export const highlightStyle = HighlightStyle.define([
+const highlightStyle = HighlightStyle.define([
   { tag: tags.keyword, color: "var(--accent)" },
   { tag: tags.string, color: "var(--success)" },
   { tag: tags.number, color: "var(--warning)" },
@@ -128,7 +128,7 @@ export const sqlLanguage: Extension = sql({
 /** The execute bindings, at the highest precedence available. Tab accepts
  *  an open completion and otherwise falls through (`acceptCompletion` returns
  *  false), so Tab still moves focus out of the editor when nothing is open. */
-export function executeKeymap(onexecute: () => void): Extension {
+function executeKeymap(onexecute: () => void): Extension {
   const run = () => {
     onexecute();
     return true;
@@ -143,7 +143,7 @@ export function executeKeymap(onexecute: () => void): Extension {
 }
 
 /** Everything CodeMirror binds by default, at normal precedence. */
-export function baseKeymap(): Extension {
+function baseKeymap(): Extension {
   return keymap.of([
     ...defaultKeymap,
     ...historyKeymap,
@@ -166,7 +166,7 @@ function activeStatementDecorations(view: EditorView): DecorationSet {
  * and nothing is selected. Without it, running one statement out of many is a
  * surprise; with a single statement nothing is tinted, because all of it runs.
  */
-export const activeStatementHighlight = ViewPlugin.fromClass(
+const activeStatementHighlight = ViewPlugin.fromClass(
   class {
     decorations: DecorationSet;
     constructor(view: EditorView) {

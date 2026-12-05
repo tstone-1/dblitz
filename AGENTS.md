@@ -9,6 +9,7 @@
 ## Working here
 
 - Install frontend dependencies with `npm install`; run the desktop app with `npm run tauri dev`.
+- Gate before every commit: `npm run check` runs `typecheck` (svelte-check `--tsgo` through `scripts/svelte-check.mjs`), `lint` (ESLint, type-aware, `--max-warnings 0`), `format:check` (Prettier) and `deadcode` (knip). `npm run format` applies Prettier; `npm run check:rust` runs `cargo fmt --check` and clippy as CI does. ESLint bans the global `confirm`/`alert`/`prompt`: in the Tauri WebView they return a Promise while lib.dom types them as synchronous. knip ignores `@typescript/native` (only `svelte-check --tsgo` uses it), `tslib` (no import found; kept until its removal is decided), the `pwsh` and `tauri-driver` binaries (installed outside npm), and takes `scripts/smoke-test.mjs` as an entry because only CI runs it.
 - `npm run quality` is the whole gate and is what CI runs: `npm run check`, `npm test`, `npm run build`, then in `src-tauri` `cargo fmt --check`, `cargo test`, and `cargo clippy --all-targets --all-features -- -D warnings`. Use the bare clippy invocation with `-D warnings` — a plain `cargo clippy` can pass locally and still fail CI.
 - Run individual Cargo checks from `src-tauri/` as well. Cargo discovers crate-local linker settings from the working directory. A root-level `--manifest-path` invocation can rebuild the native dependencies with a different linker.
 - Use `npx tauri build` for local release builds. macOS DMG packaging may need to run outside a sandbox because Tauri invokes system image mounting tools.

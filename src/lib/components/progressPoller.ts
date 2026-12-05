@@ -17,7 +17,7 @@ export function startProgressPoller(
   let timer: ReturnType<typeof setTimeout> | undefined;
 
   const tick = async () => {
-    let value: number | null = null;
+    let value: number | null;
     try {
       value = await poll();
     } catch {
@@ -27,9 +27,9 @@ export function startProgressPoller(
     }
     if (stopped) return;
     onUpdate(value);
-    timer = setTimeout(tick, intervalMs);
+    timer = setTimeout(() => void tick(), intervalMs);
   };
-  timer = setTimeout(tick, intervalMs);
+  timer = setTimeout(() => void tick(), intervalMs);
 
   return () => {
     stopped = true;

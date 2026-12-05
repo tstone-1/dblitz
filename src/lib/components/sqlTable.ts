@@ -254,7 +254,7 @@ export function resolveResultColumnColors(params: {
     tableNames.find((t) => t.toLowerCase() === parsed.toLowerCase()) ?? parsed;
 
   const saved = getColumnColors(canonical);
-  const map: Record<string, string> = Object.create(null);
+  const map = Object.create(null) as Record<string, string>;
   for (const col of columns) {
     if (Object.hasOwn(saved, col) && typeof saved[col] === "string") map[col] = columnColorForTheme(saved[col], params.theme);
   }

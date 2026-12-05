@@ -414,7 +414,7 @@
   $effect(() => {
     void columns;
     columnWidths = { ...(columnOps?.initialColumnWidths ?? {}) };
-    tick().then(syncGridTplToDOM);
+    void tick().then(syncGridTplToDOM);
   });
 
   // Locate-column: scroll the requested header into horizontal view and
@@ -429,7 +429,7 @@
     if (!locateRequest) return;
     const target = locateRequest.col;
     void locateRequest.n;
-    tick().then(() => {
+    void tick().then(() => {
       if (!gridContainer) return;
       const idx = columns.indexOf(target);
       if (idx < 0) return;
@@ -691,7 +691,7 @@
       gridVisible: gridContainer?.offsetParent != null,
     })) return;
     e.preventDefault();
-    copySelection(false);
+    void copySelection(false);
   }
 
   function handleHeaderKeydown(e: KeyboardEvent, col: string) {
@@ -740,7 +740,7 @@
     <div class="sticky-header" bind:clientHeight={stickyHeight}>
       <div class="grid-row header-row" role="row">
         <div class="grid-cell row-num-header" role="columnheader">#</div>
-        {#each columns as col, colIdx}
+        {#each columns as col, colIdx (colIdx)}
           <div class="grid-cell col-header"
             role="columnheader"
             tabindex={onSort ? 0 : -1}
@@ -769,7 +769,7 @@
       {#if showFilters}
         <div class="grid-row filter-row" role="row" tabindex="-1">
           <div class="grid-cell row-num-header" role="gridcell" tabindex="-1"></div>
-          {#each columns as col}
+          {#each columns as col, colPos (colPos)}
             {@const f = filterFor(col)}
             {@const ps = pinStateOf(col)}
             <div class="grid-cell filter-cell" role="gridcell" tabindex="-1" data-pin-state={ps}>
@@ -827,7 +827,7 @@
           oncontextmenu={(e) => handleContextMenu(e, rowIdx)}
           onmousedown={(e) => selection.onCellMouseDown(e, rowIdx)}>
           <div class="grid-cell row-num" class:crosshair={rowInSel} role="gridcell" tabindex="-1">{rowIdx + 1}</div>
-          {#each columns as col, vi}
+          {#each columns as col, vi (vi)}
             {@const cell = selection.cellFlags(rowIdx, vi)}
             <div class="grid-cell data-cell"
               role="gridcell"
@@ -911,7 +911,7 @@
       <div class="ctx-sep"></div>
       <div class="ctx-color-label">Color</div>
       <div class="ctx-color-row">
-        {#each columnOps.colorPresets ?? [] as color}
+        {#each columnOps.colorPresets ?? [] as color, colorIdx (colorIdx)}
           <button class="ctx-swatch" class:active={getColor(headerCtx.col) === color}
             style="background: {color || 'transparent'}; {!color ? 'border: 1px dashed var(--text-muted);' : ''}"
             onclick={() => { columnOps?.onSetColumnColor?.(headerCtx!.col, color); closeHeaderCtx(); }}

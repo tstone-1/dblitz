@@ -12,7 +12,7 @@ import {
   sqlEngine as sqlEngineCmd,
   viewConfigIdentity,
 } from "#lib/ipc.ts";
-import type { TableInfo, ColumnInfo, FileConfig, ViewConfig, SqlEngine } from "#lib/ipc.ts";
+import type { TableInfo, FileConfig, ViewConfig, SqlEngine } from "#lib/ipc.ts";
 
 export interface SqlHistoryEntry {
   sql: string;
@@ -63,7 +63,7 @@ function readHistory(storage: Storage, keys: string[]): SqlHistoryEntry[] {
     const raw = storage.getItem(key);
     if (!raw) continue;
     try {
-      const entry = JSON.parse(raw);
+      const entry: unknown = JSON.parse(raw);
       if (isHistoryEntry(entry)) entries.push(entry);
     } catch { /* Skip a damaged entry without discarding the remaining history. */ }
   }
@@ -89,22 +89,40 @@ export function loadTheme(): Theme {
   return raw === "dark" || raw === "light" ? raw : "light";
 }
 
-// Global reactive state
-export const appState = $state({
-  dbPath: null as string | null,
+// Global reactive state. Typed through the $state type argument rather than
+// `as` casts on each field: typescript-eslint reads those casts as unnecessary
+// (it does not see the generic inference), and dropping them narrows the fields.
+interface AppState {
+  dbPath: string | null;
+  dbOpenGeneration: number;
+  tables: TableInfo[];
+  activeTab: "structure" | "browse" | "sql";
+  loading: boolean;
+  error: string | null;
+  notice: string | null;
+  tableColumns: Record<string, string[]>;
+  tableColumnTypes: Record<string, Record<string, string>>;
+  sqlEngine: SqlEngine | null;
+  fileConfig: FileConfig;
+  sqlHistory: SqlHistoryEntry[];
+  theme: Theme;
+}
+
+export const appState = $state<AppState>({
+  dbPath: null,
   // Every successful native swap or close immediately invalidates panel work.
   // A same-path reopen also gets a fresh generation.
   dbOpenGeneration: 0,
-  tables: [] as TableInfo[],
-  activeTab: "structure" as "structure" | "browse" | "sql",
+  tables: [],
+  activeTab: "structure",
   loading: false,
-  error: null as string | null,
-  notice: null as string | null,
-  tableColumns: {} as Record<string, string[]>, // table name -> column names for autocomplete
-  tableColumnTypes: {} as Record<string, Record<string, string>>, // table -> col -> declared type (for xlsx export)
+  error: null,
+  notice: null,
+  tableColumns: {}, // table name -> column names for autocomplete
+  tableColumnTypes: {}, // table -> col -> declared type (for xlsx export)
   // Which engine answers the SQL tab; picks the editor's function list.
-  sqlEngine: null as SqlEngine | null,
-  fileConfig: { tables: {}, tint: null, label: null } as FileConfig,
+  sqlEngine: null,
+  fileConfig: { tables: {}, tint: null, label: null },
   sqlHistory: loadSqlHistory(),
   theme: loadTheme(),
 });
@@ -145,19 +163,22 @@ async function runOpenDatabase(path: string, request: number) {
       try {
         await closeDatabaseCmd();
       } catch (closeError) {
-        throw new Error(`Could not load view settings: ${e}. Closing the database also failed: ${closeError}`);
+        throw new Error(
+          `Could not load view settings: ${String(e)}. Closing the database also failed: ${String(closeError)}`,
+          { cause: closeError },
+        );
       }
       throw e;
     }
     // Fetch column names for all tables (for SQL autocomplete + as a
     // schema source for filter validation before the first query result).
-    const colMap: Record<string, string[]> = Object.create(null);
-    const typeMap: Record<string, Record<string, string>> = Object.create(null);
+    const colMap = Object.create(null) as Record<string, string[]>;
+    const typeMap = Object.create(null) as Record<string, Record<string, string>>;
     await Promise.all(tables.map(async (t) => {
       try {
         const cols = await getColumns(t.name);
         colMap[t.name] = cols.map((c) => c.name);
-        const tmap: Record<string, string> = Object.create(null);
+        const tmap = Object.create(null) as Record<string, string>;
         for (const c of cols) tmap[c.name] = c.col_type;
         typeMap[t.name] = tmap;
       } catch { /* best-effort: autocomplete works without columns */ }

@@ -102,15 +102,15 @@ export function createVirtualRows<S = void>(deps: VirtualRowsDeps<S>) {
   let cacheVersion = $state(0);
   // One in-flight load per chunk, shared by the viewport fetcher and the range
   // materializer so neither can duplicate the other's request.
-  let pendingChunks = new Map<number, Promise<QueryResult | null>>();
+  const pendingChunks = new Map<number, Promise<QueryResult | null>>();
   // Chunks whose in-flight load must be written into rowCache when it lands.
   // A range wider than the cache cap deliberately does not publish (see
   // getVisibleRows), but a viewport fetch for the same chunk still does.
-  let publishOnArrival = new Set<number>();
+  const publishOnArrival = new Set<number>();
   // Chunks whose load failed in THIS epoch. Latched: the grid re-renders on
   // every scroll and every state change, so without this a chunk that cannot
   // load is re-requested forever.
-  let failedChunks = new Set<number>();
+  const failedChunks = new Set<number>();
   // Chunks a render pass asked for and whose request has not been issued yet.
   let scheduledChunks = new Set<number>();
   let flushScheduled = false;
@@ -224,7 +224,6 @@ export function createVirtualRows<S = void>(deps: VirtualRowsDeps<S>) {
     const myEpoch = epoch;
     const snapshot = currentSnapshot;
     const offset = chunkIdx * deps.chunkSize;
-    let tracked: Promise<QueryResult | null>;
     const load = () => deps.loadChunk(offset, deps.chunkSize, snapshot);
     const request = cancellation
       ? cancellation.then(() => isCurrent(myEpoch) ? load() : null)
@@ -234,7 +233,7 @@ export function createVirtualRows<S = void>(deps: VirtualRowsDeps<S>) {
       if (publishOnArrival.has(chunkIdx)) applyResult(chunkIdx, result, "if-empty");
       return result;
     });
-    tracked = task.finally(() => {
+    const tracked: Promise<QueryResult | null> = task.finally(() => {
       // Both deletes belong to this load only. A load from an older epoch that
       // settles after a reload has started a new load for the same chunk must
       // not clear the new load's publish flag, or the new rows land and are

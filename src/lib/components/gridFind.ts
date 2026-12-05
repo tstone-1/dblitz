@@ -10,7 +10,7 @@
 
 type Row = (string | null)[];
 
-export interface FindPosition {
+interface FindPosition {
   row: number;
   col: number;
 }

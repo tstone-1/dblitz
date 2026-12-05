@@ -172,7 +172,7 @@ export function createCellSelection() {
   }
 
   function colIdxFromEvent(e: MouseEvent): number {
-    const cell = (e.target as HTMLElement).closest('[data-col]') as HTMLElement | null;
+    const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-col]');
     return cell ? Number(cell.dataset.col) : -1;
   }
 

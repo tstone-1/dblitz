@@ -61,7 +61,7 @@ export function createPinnedFilters(deps: PinnedFiltersDeps) {
   // Map of column → pin state for columns that have a pinned filter.
   // Consumers default to "none" for missing keys via `pinStates?.[col] ?? "none"`.
   const pinStates = $derived.by<Record<string, PinState>>(() => {
-    const out: Record<string, PinState> = Object.create(null);
+    const out = Object.create(null) as Record<string, PinState>;
     const selectedTable = deps.getSelectedTable();
     if (!selectedTable) return out;
     const pinned = deps.getConfig(selectedTable).pinned_filters;

@@ -106,6 +106,7 @@ async function webdriver(method, path, body) {
       throw new Error(
         `${method} ${path} did not answer within ${REQUEST_TIMEOUT_MS / 1000}s; ` +
           driverDiagnostic(),
+        { cause: e },
       );
     }
     throw e;

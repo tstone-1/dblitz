@@ -71,7 +71,7 @@ export interface SqlResult {
   truncated: boolean;
 }
 
-export interface PinnedFilter {
+interface PinnedFilter {
   value: string;
   is_regex: boolean;
 }

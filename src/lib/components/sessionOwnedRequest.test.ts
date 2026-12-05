@@ -101,7 +101,7 @@ describe("createSessionOwnedRequest", () => {
   it("keeps two independent guards from superseding each other", async () => {
     // The raw-schema read and the table-columns read are separate concerns; a
     // table click must not cancel a schema load. One shared token would.
-    let generation = 1;
+    const generation = 1;
     const deps = (sink: string[][]) => ({
       getGeneration: () => generation,
       publish: (value: string[]) => sink.push(value),

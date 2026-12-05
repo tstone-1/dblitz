@@ -54,7 +54,7 @@ describe("store localStorage loaders", () => {
   it("keeps concurrent same-timestamp appends and the newest 100 entries across windows", () => {
     const entry = (sql: string) => ({ sql, timestamp: 1, error: false });
     window.localStorage.setItem("dblitz-sql-history", JSON.stringify([entry("legacy")]));
-    const setItem = window.localStorage.setItem;
+    const setItem = window.localStorage.setItem.bind(window.localStorage);
     // Interleave B after A has chosen an ordering key but before A writes it.
     vi.spyOn(window.localStorage, "setItem").mockImplementationOnce((key, value) => {
       appendSqlHistory(entry("B"));

@@ -157,9 +157,11 @@ export class UpdateState {
   scheduleStartupCheck(): () => void {
     const preference = this.loadStartupPreference();
     let cancelled = false;
-    const timer = setTimeout(async () => {
-      await preference;
-      if (!cancelled && this.checkAtStartup) await this.check("startup");
+    const timer = setTimeout(() => {
+      void (async () => {
+        await preference;
+        if (!cancelled && this.checkAtStartup) await this.check("startup");
+      })();
     }, STARTUP_CHECK_DELAY_MS);
     return () => {
       cancelled = true;

@@ -19,9 +19,11 @@ describe("svelte-check wrapper", () => {
     expect(checkVerdict(null, "")).toBe(1);
   });
 
-  it("is what npm run check runs", () => {
+  it("is what npm run check runs, through npm run typecheck", () => {
     const pkg = JSON.parse(readFileSync("package.json", "utf8"));
-    expect(pkg.scripts.check).toContain("node scripts/svelte-check.mjs");
+    expect(pkg.scripts.check).toMatch(/^npm run typecheck( &&|$)/);
+    expect(pkg.scripts.typecheck).toContain("node scripts/svelte-check.mjs");
+    expect(pkg.scripts.typecheck).not.toMatch(/&&\s*svelte-check\b/);
     expect(pkg.scripts.check).not.toMatch(/&&\s*svelte-check\b/);
   });
 });

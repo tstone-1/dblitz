@@ -236,7 +236,7 @@ describe("sqlCompletionSource", () => {
     const doc = docWithCursor.replace("|", "");
     const state = EditorState.create({ doc, extensions: [sqlLanguage] });
     const source = sqlCompletionSource(() => schema);
-    return source(new CompletionContext(state, pos, explicit)) as CompletionResult | null;
+    return source(new CompletionContext(state, pos, explicit));
   }
 
   it("offers tables after FROM", () => {

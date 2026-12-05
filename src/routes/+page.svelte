@@ -74,7 +74,7 @@
     function onKeyDown(e: KeyboardEvent) {
       if (dev && e.key === "F12") {
         e.preventDefault();
-        toggleDevtools();
+        void toggleDevtools();
       }
     }
     document.addEventListener("keydown", onKeyDown);

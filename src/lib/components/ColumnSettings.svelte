@@ -156,7 +156,7 @@
           <span>{col}</span>
         </label>
         <div class="color-swatches">
-          {#each colorPresets as color}
+          {#each colorPresets as color, colorIdx (colorIdx)}
             <button class="swatch" class:active={getColumnColor(col) === color}
               style="background: {color || 'transparent'}; {!color ? 'border: 1px dashed var(--text-muted);' : ''}"
               onclick={() => onSetColor(col, color)} title={color || "No color"}></button>

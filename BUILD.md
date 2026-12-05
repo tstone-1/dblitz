@@ -48,8 +48,15 @@ release; use the individual commands while iterating.
 # Everything CI runs, in one command
 npm run quality
 
-# Frontend type-check
+# Frontend gate: typecheck (svelte-check --tsgo), lint (ESLint, type-aware,
+# --max-warnings 0), format:check (Prettier) and deadcode (knip)
 npm run check
+
+# Apply Prettier
+npm run format
+
+# Rust fmt check and clippy, exactly as CI runs them
+npm run check:rust
 
 # Frontend unit tests
 npm test

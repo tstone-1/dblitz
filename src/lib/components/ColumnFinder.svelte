@@ -23,7 +23,7 @@
     if (open) {
       query = "";
       selectedIdx = 0;
-      tick().then(() => inputEl?.focus());
+      void tick().then(() => inputEl?.focus());
     }
   });
 

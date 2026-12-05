@@ -16,9 +16,9 @@
   // file (which reopens the backend connection) re-runs loadSchema instead of
   // leaving the previous connection's schema on screen.
   $effect(() => {
-    appState.dbOpenGeneration;
+    void appState.dbOpenGeneration;
     if (appState.dbPath) {
-      loadSchema();
+      void loadSchema();
     }
   });
 
@@ -26,7 +26,7 @@
   // same affordance in BrowseData so users don't have to click the lone
   // table just to see its columns.
   const checkAutoSelect = createAutoSelectFirstTable(
-    (name) => selectTable(name),
+    (name) => void selectTable(name),
   );
 
   // Each close, swap or same-path reopen retires the previous schema.
@@ -112,7 +112,7 @@
 
     {#if schemaView}
       <div class="schema-list">
-        {#each schema as entry}
+        {#each schema as entry, entryIdx (entryIdx)}
           {#if entry.sql}
             <div class="schema-entry">
               <div class="schema-header">
@@ -158,7 +158,7 @@
                 {#if columnsMessage}
                   <tr><td colspan="6"><span role="status">{columnsMessage}</span></td></tr>
                 {/if}
-                {#each columns as col}
+                {#each columns as col, colIdx (colIdx)}
                   <tr>
                     <td class="cid">{col.cid}</td>
                     <td class="col-name">{col.name}</td>

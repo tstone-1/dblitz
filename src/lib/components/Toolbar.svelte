@@ -16,7 +16,7 @@
 
   function setTint(value: string | null) {
     appState.fileConfig.tint = value;
-    saveViewConfig();
+    void saveViewConfig();
   }
 
   function onLabelInput(e: Event) {
@@ -26,7 +26,7 @@
   }
 
   function commitLabel() {
-    saveViewConfig();
+    void saveViewConfig();
   }
 
   let toolbarStyle = $derived(toolbarTintStyle(appState.fileConfig.tint));
@@ -68,7 +68,7 @@
       openWith = enabled;
     } catch (e) {
       console.error("Failed to change the Open with setting:", e);
-      appState.error = `Could not change the "Open with" entries: ${e}`;
+      appState.error = `Could not change the "Open with" entries: ${String(e)}`;
       openWith = await getOpenWithRegistration().catch(() => openWith);
     }
   }
@@ -81,7 +81,7 @@
       exportDir = dir;
     } catch (e) {
       console.error("Failed to save export folder:", e);
-      appState.error = `Could not save export folder: ${e}`;
+      appState.error = `Could not save export folder: ${String(e)}`;
     }
   }
 
@@ -113,7 +113,7 @@
       directory: false,
     });
     if (path) {
-      await openDatabase(path as string);
+      await openDatabase(path);
     }
   }
 
@@ -163,7 +163,7 @@
       const publish = beginClipboardCopy();
       if (!await publish(() => navigator.clipboard.writeText(path))) return;
     } catch (e) {
-      appState.error = `Could not copy the path: ${e}`;
+      appState.error = `Could not copy the path: ${String(e)}`;
       return;
     }
     pathCopied = true;
@@ -210,7 +210,7 @@
         {#if recentFiles.length === 0}
           <div class="recents-empty">No recent databases</div>
         {:else}
-          {#each recentFiles as rf}
+          {#each recentFiles as rf, rfIdx (rfIdx)}
             <button
               class="recent-item"
               role="menuitem"
@@ -308,7 +308,7 @@
               <input
                 type="checkbox"
                 checked={openWith}
-                onchange={(e) => void toggleOpenWith((e.currentTarget as HTMLInputElement).checked)}
+                onchange={(e) => void toggleOpenWith(e.currentTarget.checked)}
               />
               Show dblitz in "Open with"
             </label>
@@ -327,7 +327,7 @@
               type="checkbox"
               checked={update.checkAtStartup}
               onchange={(e) =>
-                void update.setCheckAtStartup((e.currentTarget as HTMLInputElement).checked)}
+                void update.setCheckAtStartup(e.currentTarget.checked)}
             />
             Check at startup
           </label>
@@ -347,7 +347,7 @@
           <div class="settings-section">
             <div class="settings-label">Window Marker</div>
             <div class="tint-swatches">
-              {#each TINT_PRESETS as preset}
+              {#each TINT_PRESETS as preset, presetIdx (presetIdx)}
                 <button
                   type="button"
                   class="tint-swatch"

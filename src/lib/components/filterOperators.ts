@@ -48,7 +48,7 @@ export function stripIncompleteSegments(value: string): string {
 // left readable in the resulting pattern.
 const REGEX_META = /[\\^$.*+?()[\]{}|]/g;
 
-export function escapeRegex(text: string): string {
+function escapeRegex(text: string): string {
   return text.replace(REGEX_META, "\\$&");
 }
 

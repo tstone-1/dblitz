@@ -1,0 +1,13 @@
+# Prettier formats code and config only; docs keep their hand layout.
+*.md
+package-lock.json
+build/
+.svelte-kit/
+src-tauri/
+static/
+docs/
+demo/
+scripts/fixtures/
+# Workflows are pinned line by line by src/lib/*Workflow*.test.ts and
+# windowsSigning.test.ts; a reformat breaks those pins.
+.github/

@@ -503,7 +503,7 @@ The screenshots show a synthetic coffee-roaster database, every row invented;
 
 Issues and pull requests are welcome; this is a public repository under the MIT
 licence. Before opening a PR, run `npm run quality` — it is the whole gate CI
-runs (frontend type-check, unit tests, build, then `cargo fmt --check`,
+runs (frontend type-check, ESLint, Prettier and knip, unit tests, build, then `cargo fmt --check`,
 `cargo test` and `cargo clippy --all-targets --all-features -- -D warnings`).
 Security problems go through the private channel in [SECURITY.md](SECURITY.md),
 not a public issue.

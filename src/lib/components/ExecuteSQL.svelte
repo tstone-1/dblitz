@@ -217,7 +217,7 @@
         {#if appState.sqlHistory.length === 0}
           <div class="history-empty">No queries yet.</div>
         {:else}
-          {#each appState.sqlHistory as entry}
+          {#each appState.sqlHistory as entry, entryIdx (entryIdx)}
             <button
               class="history-entry"
               class:error={entry.error}
