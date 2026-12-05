@@ -24,12 +24,7 @@
  *     `failFirstChunk` zeroes the count and latches chunk 0.
  */
 
-import type {
-  ColumnFilter,
-  ColumnFilterValue,
-  QueryResult,
-  ViewConfig,
-} from "#lib/ipc.ts";
+import type { ColumnFilter, ColumnFilterValue, QueryResult, ViewConfig } from "#lib/ipc.ts";
 import { livePinnedFilters } from "./pinnedFilters.svelte";
 import { buildActiveFilters } from "./columnView";
 import { hasIncompleteOperator, stripIncompleteSegments } from "./filterOperators";
@@ -129,9 +124,7 @@ export function createBrowseQuery(deps: BrowseQueryDeps) {
     // click) queries with the still-valid segments instead of a broken filter.
     const cleaned = Object.create(null) as Record<string, ColumnFilterValue>;
     for (const [col, f] of Object.entries(deps.getColumnFilters())) {
-      cleaned[col] = f.is_regex
-        ? f
-        : { ...f, value: stripIncompleteSegments(f.value) };
+      cleaned[col] = f.is_regex ? f : { ...f, value: stripIncompleteSegments(f.value) };
     }
     return buildActiveFilters(deps.getColumns(), cleaned);
   }
@@ -146,11 +139,7 @@ export function createBrowseQuery(deps: BrowseQueryDeps) {
     };
   }
 
-  function loadChunk(
-    offset: number,
-    limit: number,
-    snapshot: QuerySnapshot,
-  ): Promise<QueryResult> {
+  function loadChunk(offset: number, limit: number, snapshot: QuerySnapshot): Promise<QueryResult> {
     // virtualRows also captures a snapshot when it resets with no table
     // selected, and a render pass in flight at that moment can still ask for a
     // row. `query_table`'s Rust `table` is a plain `String`, so forwarding the
@@ -200,10 +189,7 @@ export function createBrowseQuery(deps: BrowseQueryDeps) {
    * the epoch, so it is not retried. One retry only: a second cancel is
    * reported as the error it then is, rather than looping.
    */
-  async function retryAfterSharedCancel<T>(
-    myEpoch: number,
-    run: () => Promise<T>,
-  ): Promise<T> {
+  async function retryAfterSharedCancel<T>(myEpoch: number, run: () => Promise<T>): Promise<T> {
     try {
       return await run();
     } catch (e) {

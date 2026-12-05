@@ -55,7 +55,9 @@ describe("checks workflow covers the frontend quality gate", () => {
       .filter((line) => !line.trimStart().startsWith("#") && line.includes("cargo clippy"))
       .map((line) => line.trim());
     expect(clippy).toEqual(["run: cargo clippy --all-targets --all-features -- -D warnings"]);
-    expect(pkg.scripts.quality).toContain("cargo clippy --all-targets --all-features -- -D warnings");
+    expect(pkg.scripts.quality).toContain(
+      "cargo clippy --all-targets --all-features -- -D warnings",
+    );
   });
 
   it("builds the frontend", () => {
@@ -85,9 +87,7 @@ describe("checks workflow runs the packaged-app smoke test", () => {
   });
 
   it("drives the built binary under a virtual display", () => {
-    expect(workflow).toContain(
-      "xvfb-run --auto-servernum node scripts/smoke-test.mjs",
-    );
+    expect(workflow).toContain("xvfb-run --auto-servernum node scripts/smoke-test.mjs");
   });
 
   it("ships the smoke script the job invokes", () => {
@@ -96,7 +96,7 @@ describe("checks workflow runs the packaged-app smoke test", () => {
     const script = readText("scripts/smoke-test.mjs");
     // The assertion the whole job exists for: the script must check that real
     // fixture data crossed IPC into the grid, not merely that a window opened.
-    expect(script).toContain('.data-cell');
+    expect(script).toContain(".data-cell");
     expect(script).toContain("alice");
   });
 });
@@ -131,7 +131,9 @@ describe("the audit workflow runs cargo audit on a schedule", () => {
   }
 
   it("runs weekly and on demand, and on nothing a contributor can trigger", () => {
-    expect(workflow).toMatch(/^on:\n {2}schedule:\n(?: {4}#.*\n)* {4}- cron: '[^']+'\n {2}workflow_dispatch:$/m);
+    expect(workflow).toMatch(
+      /^on:\n {2}schedule:\n(?: {4}#.*\n)* {4}- cron: '[^']+'\n {2}workflow_dispatch:$/m,
+    );
     expect(workflow).not.toContain("pull_request");
     expect(workflow).not.toMatch(/^ {2}push:/m);
   });
@@ -168,6 +170,10 @@ it("runs the updater fixtures in presubmit and before creating a release draft",
   const command = "python3 scripts/test-update-manifest.py";
   expect(readText(".github/workflows/checks.yml")).toContain(command);
   const release = readText(".github/workflows/release.yml");
-  expect(release.slice(release.indexOf("\n  preflight:"), release.indexOf("\n  create-release:"))).toContain(command);
-  expect(readText(".github/workflows/checks.yml")).toMatch(/if: matrix\.os == 'windows-latest'\s+run: npm test -- src\/lib\/releaseWorkflow\.test\.ts/);
+  expect(
+    release.slice(release.indexOf("\n  preflight:"), release.indexOf("\n  create-release:")),
+  ).toContain(command);
+  expect(readText(".github/workflows/checks.yml")).toMatch(
+    /if: matrix\.os == 'windows-latest'\s+run: npm test -- src\/lib\/releaseWorkflow\.test\.ts/,
+  );
 });

@@ -39,7 +39,14 @@ import {
 import { tags } from "@lezer/highlight";
 import type { SqlCheck } from "#lib/ipc.ts";
 import { sqlCompletionSource, type SqlSchema } from "./sqlCompletion";
-import { editorEngine, recheck, runnableRange, sqlLinter, type CheckReport, type RunnableRange } from "./sqlLint";
+import {
+  editorEngine,
+  recheck,
+  runnableRange,
+  sqlLinter,
+  type CheckReport,
+  type RunnableRange,
+} from "./sqlLint";
 
 /** Editor theme. Colors come from the app's CSS variables, so the only thing
  *  this needs to know is whether CodeMirror should treat itself as dark. */
@@ -80,8 +87,16 @@ export function buildTheme(dark: boolean): Extension {
         backgroundColor: `color-mix(in srgb, var(--accent) ${dark ? 30 : 22}%, transparent)`,
         color: "var(--text-primary)",
       },
-      ".cm-completionDetail": { color: "var(--text-muted)", fontStyle: "normal", marginLeft: "1em" },
-      ".cm-completionMatchedText": { textDecoration: "none", color: "var(--accent)", fontWeight: "600" },
+      ".cm-completionDetail": {
+        color: "var(--text-muted)",
+        fontStyle: "normal",
+        marginLeft: "1em",
+      },
+      ".cm-completionMatchedText": {
+        textDecoration: "none",
+        color: "var(--accent)",
+        fontWeight: "600",
+      },
       ".cm-completionInfo": { maxWidth: "320px", whiteSpace: "normal" },
       ".cm-diagnostic-error": { borderLeftColor: "var(--error)" },
       ".cm-diagnosticAction": { backgroundColor: "var(--accent)", color: "var(--bg-primary)" },
@@ -144,12 +159,7 @@ function executeKeymap(onexecute: () => void): Extension {
 
 /** Everything CodeMirror binds by default, at normal precedence. */
 function baseKeymap(): Extension {
-  return keymap.of([
-    ...defaultKeymap,
-    ...historyKeymap,
-    ...closeBracketsKeymap,
-    ...searchKeymap,
-  ]);
+  return keymap.of([...defaultKeymap, ...historyKeymap, ...closeBracketsKeymap, ...searchKeymap]);
 }
 
 const activeStatementMark = Decoration.mark({ class: "cm-activeStatement" });
@@ -173,7 +183,11 @@ const activeStatementHighlight = ViewPlugin.fromClass(
       this.decorations = activeStatementDecorations(view);
     }
     update(update: ViewUpdate) {
-      if (update.docChanged || update.selectionSet || update.transactions.some(tr => tr.effects.some(e => e.is(recheck)))) {
+      if (
+        update.docChanged ||
+        update.selectionSet ||
+        update.transactions.some((tr) => tr.effects.some((e) => e.is(recheck)))
+      ) {
         this.decorations = activeStatementDecorations(update.view);
       }
     }
@@ -233,7 +247,12 @@ export function buildEditorExtensions(o: EditorExtensionOptions): Extension[] {
     EditorView.lineWrapping,
     EditorView.updateListener.of((update) => {
       if (update.docChanged) o.onDocChanged(update.state.doc.toString());
-      if (update.docChanged || update.selectionSet || update.transactions.some(tr => tr.effects.some(e => e.is(recheck)))) o.onRunnableChanged(runnableRange(update.state));
+      if (
+        update.docChanged ||
+        update.selectionSet ||
+        update.transactions.some((tr) => tr.effects.some((e) => e.is(recheck)))
+      )
+        o.onRunnableChanged(runnableRange(update.state));
     }),
   ];
 }

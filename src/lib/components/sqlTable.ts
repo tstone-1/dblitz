@@ -250,13 +250,13 @@ export function resolveResultColumnColors(params: {
 
   // SQL table names are case-insensitive; configs are keyed by the real name,
   // so resolve the parsed name to the canonical table name.
-  const canonical =
-    tableNames.find((t) => t.toLowerCase() === parsed.toLowerCase()) ?? parsed;
+  const canonical = tableNames.find((t) => t.toLowerCase() === parsed.toLowerCase()) ?? parsed;
 
   const saved = getColumnColors(canonical);
   const map = Object.create(null) as Record<string, string>;
   for (const col of columns) {
-    if (Object.hasOwn(saved, col) && typeof saved[col] === "string") map[col] = columnColorForTheme(saved[col], params.theme);
+    if (Object.hasOwn(saved, col) && typeof saved[col] === "string")
+      map[col] = columnColorForTheme(saved[col], params.theme);
   }
   return map;
 }

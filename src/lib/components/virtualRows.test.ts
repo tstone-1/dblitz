@@ -26,21 +26,36 @@ describe("createVirtualRows", () => {
     defer = runNow,
   ) {
     return createVirtualRows({
-      chunkSize: 1, loadChunk, cancelQueries, defer,
-      getSelectedTable: () => "items", getVisibleColumns: () => ["id"],
-      getColumnIndex: () => 0, hasColumns: () => true,
-      setColumns: () => {}, setTotalRows: () => {}, setError: () => {},
+      chunkSize: 1,
+      loadChunk,
+      cancelQueries,
+      defer,
+      getSelectedTable: () => "items",
+      getVisibleColumns: () => ["id"],
+      getColumnIndex: () => 0,
+      hasColumns: () => true,
+      setColumns: () => {},
+      setTotalRows: () => {},
+      setError: () => {},
     });
   }
 
   it("retires cached cells immediately and waits for cancellation before loading the new table", async () => {
     const cancel = deferred<void>();
     const loads: number[] = [];
-    const grid = gridForTransition(async offset => {
-      loads.push(offset);
-      return { rows: [["new"]], columns: ["id"], total_rows: 1, offset };
-    }, () => cancel.promise);
-    grid.applyFirstChunk(grid.currentEpoch(), { rows: [["old"]], columns: ["id"], total_rows: 1, offset: 0 });
+    const grid = gridForTransition(
+      async (offset) => {
+        loads.push(offset);
+        return { rows: [["new"]], columns: ["id"], total_rows: 1, offset };
+      },
+      () => cancel.promise,
+    );
+    grid.applyFirstChunk(grid.currentEpoch(), {
+      rows: [["old"]],
+      columns: ["id"],
+      total_rows: 1,
+      offset: 0,
+    });
     const switching = grid.beginReload();
     expect(grid.peekVisibleRow(0)).toBeNull();
     const copying = grid.getVisibleRows(0, 0);
@@ -54,10 +69,16 @@ describe("createVirtualRows", () => {
   it("keeps the replacement viewport request when an older flush is pending", async () => {
     const queue: Array<() => void> = [];
     const loads: number[] = [];
-    const grid = gridForTransition(async offset => {
-      loads.push(offset);
-      return { rows: [[String(offset)]], columns: ["id"], total_rows: 10, offset };
-    }, async () => {}, flush => { queue.push(flush); });
+    const grid = gridForTransition(
+      async (offset) => {
+        loads.push(offset);
+        return { rows: [[String(offset)]], columns: ["id"], total_rows: 10, offset };
+      },
+      async () => {},
+      (flush) => {
+        queue.push(flush);
+      },
+    );
     grid.getVisibleRow(5);
     grid.reset();
     grid.getVisibleRow(7);
@@ -70,12 +91,15 @@ describe("createVirtualRows", () => {
   it("stops the remaining workers when a bulk read fails", async () => {
     const otherReads = deferred<void>();
     const loads: number[] = [];
-    const grid = gridForTransition(async offset => {
-      loads.push(offset);
-      if (offset === 0) throw new Error("read failure");
-      await otherReads.promise;
-      return { rows: [[String(offset)]], columns: ["id"], total_rows: 40, offset };
-    }, async () => {});
+    const grid = gridForTransition(
+      async (offset) => {
+        loads.push(offset);
+        if (offset === 0) throw new Error("read failure");
+        await otherReads.promise;
+        return { rows: [[String(offset)]], columns: ["id"], total_rows: 40, offset };
+      },
+      async () => {},
+    );
     await expect(grid.getVisibleRows(0, 39)).rejects.toThrow("read failure");
     otherReads.resolve();
     await loadsSettled();
@@ -101,8 +125,12 @@ describe("createVirtualRows", () => {
       getVisibleColumns: () => visibleColumns,
       getColumnIndex: (column) => columns.indexOf(column),
       hasColumns: () => columns.length > 0,
-      setColumns: (nextColumns) => { columns = nextColumns; },
-      setTotalRows: (nextTotalRows) => { totalRows = nextTotalRows; },
+      setColumns: (nextColumns) => {
+        columns = nextColumns;
+      },
+      setTotalRows: (nextTotalRows) => {
+        totalRows = nextTotalRows;
+      },
       setError: () => {},
     });
 
@@ -130,13 +158,17 @@ describe("createVirtualRows", () => {
     let visible = ["name", "id"];
     const pending = deferred<QueryResult>();
     const rows = createVirtualRows({
-      defer: runNow, chunkSize: 2,
+      defer: runNow,
+      chunkSize: 2,
       getSelectedTable: () => "items",
       loadChunk: () => pending.promise,
       cancelQueries: async () => {},
       getVisibleColumns: () => visible,
-      getColumnIndex: col => columns.indexOf(col),
-      hasColumns: () => true, setColumns: () => {}, setTotalRows: () => {}, setError: () => {},
+      getColumnIndex: (col) => columns.indexOf(col),
+      hasColumns: () => true,
+      setColumns: () => {},
+      setTotalRows: () => {},
+      setError: () => {},
     });
     const copying = rows.getVisibleRows(0, 0);
     visible = ["id"];
@@ -168,11 +200,7 @@ describe("createVirtualRows", () => {
       setError: () => {},
     });
 
-    await expect(rows.getVisibleRows(1, 3)).resolves.toEqual([
-      ["item-1"],
-      ["item-2"],
-      ["item-3"],
-    ]);
+    await expect(rows.getVisibleRows(1, 3)).resolves.toEqual([["item-1"], ["item-2"], ["item-3"]]);
   });
 
   it("stops dequeuing chunks when a newer reload supersedes a range", async () => {
@@ -182,7 +210,10 @@ describe("createVirtualRows", () => {
       defer: runNow,
       chunkSize: 2,
       getSelectedTable: () => "items",
-      loadChunk: (offset) => { offsets.push(offset); return pending.promise; },
+      loadChunk: (offset) => {
+        offsets.push(offset);
+        return pending.promise;
+      },
       cancelQueries: async () => {},
       getVisibleColumns: () => ["id"],
       getColumnIndex: () => 0,
@@ -456,12 +487,16 @@ describe("createVirtualRows", () => {
         }
         return pending.promise;
       },
-      cancelQueries: async () => { cancelCalls++; },
+      cancelQueries: async () => {
+        cancelCalls++;
+      },
       getVisibleColumns: () => ["id"],
       getColumnIndex: () => 0,
       hasColumns: () => true,
       setColumns: () => {},
-      setTotalRows: (n) => { totalRows = n; },
+      setTotalRows: (n) => {
+        totalRows = n;
+      },
       setError: () => {},
     });
 
@@ -613,7 +648,9 @@ describe("createVirtualRows", () => {
       getColumnIndex: () => 0,
       hasColumns: () => true,
       setColumns: () => {},
-      setTotalRows: (next) => { totalRows = next; },
+      setTotalRows: (next) => {
+        totalRows = next;
+      },
       setError: () => {},
     });
 
@@ -640,7 +677,9 @@ describe("createVirtualRows", () => {
       getColumnIndex: () => 0,
       hasColumns: () => true,
       setColumns: () => {},
-      setTotalRows: (next) => { totalRows = next; },
+      setTotalRows: (next) => {
+        totalRows = next;
+      },
       setError: () => {},
     });
 
@@ -669,7 +708,9 @@ describe("createVirtualRows", () => {
       setColumns: () => {},
       setTotalRows: () => {},
       setError: () => {},
-      defer: (run) => { flush = run; },
+      defer: (run) => {
+        flush = run;
+      },
     });
 
     // Render pass 1: rows 0-1 (chunk 0) are on screen and miss.
@@ -708,7 +749,9 @@ describe("createVirtualRows", () => {
       setColumns: () => {},
       setTotalRows: () => {},
       setError: () => {},
-      defer: (run) => { flush = run; },
+      defer: (run) => {
+        flush = run;
+      },
     });
 
     rows.setVisibleWindow(0, 5);
@@ -818,7 +861,10 @@ describe("createVirtualRows", () => {
       chunkSize: 2,
       getSelectedTable: () => "items",
       loadChunk: async (offset) => ({
-        columns: ["id"], rows: [["a"], ["b"]], total_rows: 100, offset,
+        columns: ["id"],
+        rows: [["a"], ["b"]],
+        total_rows: 100,
+        offset,
       }),
       cancelQueries: async () => {},
       getVisibleColumns: () => ["id"],

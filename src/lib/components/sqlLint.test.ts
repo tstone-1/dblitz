@@ -31,12 +31,15 @@ const DUCK_FUNCTION =
   'Catalog Error: Scalar Function with name lenght does not exist!\nDid you mean "length"?\n\nLINE 1: SELECT lenght(id) FROM data\n               ^^^^^^^^^^';
 const DUCK_QUALIFIED =
   'Binder Error: Values list "d" does not have a column named "nosuch"\n\nLINE 1: SELECT d.nosuch FROM data d\n               ^^^^^^^^';
-const DUCK_SYNTAX = 'Parser Error: syntax error at or near "SELEC"\n\nLINE 1: SELEC 1\n        ^^^^^';
+const DUCK_SYNTAX =
+  'Parser Error: syntax error at or near "SELEC"\n\nLINE 1: SELEC 1\n        ^^^^^';
 
 it("keeps DuckDB comments and escaped strings inside the statement Execute selects", () => {
   function at(doc: string, cursor: string, engine: "duckdb" | "sqlite" = "duckdb") {
     const state = EditorState.create({
-      doc, selection: { anchor: doc.indexOf(cursor) }, extensions: [editorEngine.of(() => engine)],
+      doc,
+      selection: { anchor: doc.indexOf(cursor) },
+      extensions: [editorEngine.of(() => engine)],
     });
     return runnableRange(state).text;
   }
@@ -125,9 +128,9 @@ describe("problemRange", () => {
 
   it("falls back to the whole statement", () => {
     const sql = "  DROP TABLE users ";
-    expect(slice(sql, problemRange(sql, "dblitz is a read-only viewer - write statements ...", null))).toBe(
-      "DROP TABLE users",
-    );
+    expect(
+      slice(sql, problemRange(sql, "dblitz is a read-only viewer - write statements ...", null)),
+    ).toBe("DROP TABLE users");
   });
 });
 
@@ -140,43 +143,76 @@ describe("diagnosticFor", () => {
     expect(d.actions!.map((a) => a.name)).toEqual(["Replace with customer"]);
   });
 
-  it.each(["[oder]", "`oder`"])("replaces the entire quoted identifier %s", name => {
+  it.each(["[oder]", "`oder`"])("replaces the entire quoted identifier %s", (name) => {
     const text = `SELECT ${name} FROM t`;
-    const diagnostic = diagnosticFor(text, 0, { error: "no such column: oder", offset: 7 },
-      { ...schema, columns: { t: ["order"] } });
+    const diagnostic = diagnosticFor(
+      text,
+      0,
+      { error: "no such column: oder", offset: 7 },
+      { ...schema, columns: { t: ["order"] } },
+    );
     let state = EditorState.create({ doc: text });
-    const editor = { dispatch: (spec: Parameters<EditorState["update"]>[0]) => { state = state.update(spec).state; } };
+    const editor = {
+      dispatch: (spec: Parameters<EditorState["update"]>[0]) => {
+        state = state.update(spec).state;
+      },
+    };
     diagnostic.actions![0].apply(editor as EditorView, diagnostic.from, diagnostic.to);
     expect(state.doc.toString()).toBe('SELECT "order" FROM t');
   });
 
-  it.each(["t", '"table alias"'])("repairs a complete multiword column name after qualifier %s", alias => {
-    const db = new DatabaseSync(":memory:");
-    try {
-      db.exec('CREATE TABLE t("order", "order status")');
-      db.exec("INSERT INTO t VALUES (1, 'shipped')");
-      const sql = "SELECT " + alias + ".[oder status] FROM t AS " + alias;
-      let error = "";
-      try { db.prepare(sql); } catch (e) { error = (e as Error).message; }
-      expect(error).toContain("oder status");
-      const d = diagnosticFor(sql, 0, { error, offset: 7 }, { ...schema, columns: { t: ["order", "order status"] } });
-      let state = EditorState.create({ doc: sql });
-      const editor = { dispatch: (spec: Parameters<EditorState["update"]>[0]) => { state = state.update(spec).state; } };
-      d.actions![0].apply(editor as EditorView, d.from, d.to);
-      expect(db.prepare(state.doc.toString()).get()?.["order status"]).toBe("shipped");
-    } finally {
-      db.close();
-    }
-  });
+  it.each(["t", '"table alias"'])(
+    "repairs a complete multiword column name after qualifier %s",
+    (alias) => {
+      const db = new DatabaseSync(":memory:");
+      try {
+        db.exec('CREATE TABLE t("order", "order status")');
+        db.exec("INSERT INTO t VALUES (1, 'shipped')");
+        const sql = "SELECT " + alias + ".[oder status] FROM t AS " + alias;
+        let error = "";
+        try {
+          db.prepare(sql);
+        } catch (e) {
+          error = (e as Error).message;
+        }
+        expect(error).toContain("oder status");
+        const d = diagnosticFor(
+          sql,
+          0,
+          { error, offset: 7 },
+          { ...schema, columns: { t: ["order", "order status"] } },
+        );
+        let state = EditorState.create({ doc: sql });
+        const editor = {
+          dispatch: (spec: Parameters<EditorState["update"]>[0]) => {
+            state = state.update(spec).state;
+          },
+        };
+        d.actions![0].apply(editor as EditorView, d.from, d.to);
+        expect(db.prepare(state.doc.toString()).get()?.["order status"]).toBe("shipped");
+      } finally {
+        db.close();
+      }
+    },
+  );
 
   it("prefers the columns of the tables the statement names", () => {
-    const d = diagnosticFor("SELECT emial FROM customer", 0, { error: "no such column: emial", offset: 7 }, schema);
+    const d = diagnosticFor(
+      "SELECT emial FROM customer",
+      0,
+      { error: "no such column: emial", offset: 7 },
+      schema,
+    );
     expect(d.actions!.map((a) => a.name)).toEqual(["Replace with email"]);
   });
 });
 
 describe("blockReasonFor", () => {
-  const failed = { sql: "SELECT nmae FROM users", generation: 3, check: { error: "no such column: nmae", offset: 7 } };
+  const failed = {
+    sql: "SELECT nmae FROM users",
+    generation: 3,
+    check: { error: "no such column: nmae", offset: 7 },
+  };
 
   it("blocks only the exact text it checked, in the same database", () => {
     expect(blockReasonFor(failed, "  SELECT nmae FROM users\n", 3)).toBe("no such column: nmae");
@@ -187,6 +223,8 @@ describe("blockReasonFor", () => {
   it("never blocks without a failed verdict", () => {
     expect(blockReasonFor(null, "x", 3)).toBeNull();
     expect(blockReasonFor({ ...failed, check: null }, failed.sql, 3)).toBeNull();
-    expect(blockReasonFor({ ...failed, check: { error: null, offset: null } }, failed.sql, 3)).toBeNull();
+    expect(
+      blockReasonFor({ ...failed, check: { error: null, offset: null } }, failed.sql, 3),
+    ).toBeNull();
   });
 });

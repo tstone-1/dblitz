@@ -38,10 +38,16 @@ function historyKeys(storage: Storage): string[] {
 }
 
 function isHistoryEntry(entry: unknown): entry is SqlHistoryEntry {
-  return typeof entry === "object" && entry !== null
-    && "sql" in entry && typeof entry.sql === "string"
-    && "timestamp" in entry && typeof entry.timestamp === "number"
-    && "error" in entry && typeof entry.error === "boolean";
+  return (
+    typeof entry === "object" &&
+    entry !== null &&
+    "sql" in entry &&
+    typeof entry.sql === "string" &&
+    "timestamp" in entry &&
+    typeof entry.timestamp === "number" &&
+    "error" in entry &&
+    typeof entry.error === "boolean"
+  );
 }
 
 function legacyHistory(storage: Storage): SqlHistoryEntry[] {
@@ -65,7 +71,9 @@ function readHistory(storage: Storage, keys: string[]): SqlHistoryEntry[] {
     try {
       const entry: unknown = JSON.parse(raw);
       if (isHistoryEntry(entry)) entries.push(entry);
-    } catch { /* Skip a damaged entry without discarding the remaining history. */ }
+    } catch {
+      /* Skip a damaged entry without discarding the remaining history. */
+    }
   }
   return entries.concat(legacyHistory(storage)).slice(0, 100);
 }
@@ -76,8 +84,12 @@ export function loadSqlHistory(): SqlHistoryEntry[] {
 }
 
 export function refreshSharedHistory(event: StorageEvent) {
-  if (event.storageArea === browserStorage()
-    && (event.key === null || event.key === "dblitz-sql-history" || event.key.startsWith(HISTORY_PREFIX))) {
+  if (
+    event.storageArea === browserStorage() &&
+    (event.key === null ||
+      event.key === "dblitz-sql-history" ||
+      event.key.startsWith(HISTORY_PREFIX))
+  ) {
     appState.sqlHistory = loadSqlHistory();
   }
 }
@@ -174,15 +186,19 @@ async function runOpenDatabase(path: string, request: number) {
     // schema source for filter validation before the first query result).
     const colMap = Object.create(null) as Record<string, string[]>;
     const typeMap = Object.create(null) as Record<string, Record<string, string>>;
-    await Promise.all(tables.map(async (t) => {
-      try {
-        const cols = await getColumns(t.name);
-        colMap[t.name] = cols.map((c) => c.name);
-        const tmap = Object.create(null) as Record<string, string>;
-        for (const c of cols) tmap[c.name] = c.col_type;
-        typeMap[t.name] = tmap;
-      } catch { /* best-effort: autocomplete works without columns */ }
-    }));
+    await Promise.all(
+      tables.map(async (t) => {
+        try {
+          const cols = await getColumns(t.name);
+          colMap[t.name] = cols.map((c) => c.name);
+          const tmap = Object.create(null) as Record<string, string>;
+          for (const c of cols) tmap[c.name] = c.col_type;
+          typeMap[t.name] = tmap;
+        } catch {
+          /* best-effort: autocomplete works without columns */
+        }
+      }),
+    );
     const engine = await sqlEngineCmd().catch(() => null);
     // Single synchronous publish - auto-select effect sees consistent state.
     // Order matters: `appState.tables = tables` MUST be last because it's
@@ -257,7 +273,8 @@ export function appendSqlHistory(entry: SqlHistoryEntry) {
     const legacy = legacyHistory(storage);
     const room = Math.max(0, 100 - keys.length);
     if (room === 0) storage.removeItem("dblitz-sql-history");
-    else if (legacy.length > room) storage.setItem("dblitz-sql-history", JSON.stringify(legacy.slice(0, room)));
+    else if (legacy.length > room)
+      storage.setItem("dblitz-sql-history", JSON.stringify(legacy.slice(0, room)));
     appState.sqlHistory = readHistory(storage, keys);
   } catch {
     appState.notice = "SQL history could not be saved on this device.";

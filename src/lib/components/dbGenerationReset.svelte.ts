@@ -62,9 +62,7 @@ export interface DbGenerationResetDeps {
  * reports whether it just did so -- letting a caller sequence follow-up work on
  * the transition without repeating the comparison.
  */
-export function createDbGenerationReset(
-  deps: DbGenerationResetDeps,
-): () => boolean {
+export function createDbGenerationReset(deps: DbGenerationResetDeps): () => boolean {
   let lastSeenGen = 0;
 
   return function check(): boolean {

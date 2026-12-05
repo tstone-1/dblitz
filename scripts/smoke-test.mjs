@@ -89,8 +89,7 @@ function driverDiagnostic() {
   return `last ${driverLog.length} line(s) from tauri-driver:\n  ${driverLog.join("\n  ")}`;
 }
 
-const appPath =
-  process.argv[2] ?? join(root, "src-tauri", "target", "debug", "dblitz");
+const appPath = process.argv[2] ?? join(root, "src-tauri", "target", "debug", "dblitz");
 
 async function webdriver(method, path, body) {
   let res;
@@ -113,9 +112,7 @@ async function webdriver(method, path, body) {
   }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(
-      `${method} ${path} -> HTTP ${res.status}: ${JSON.stringify(json)}`,
-    );
+    throw new Error(`${method} ${path} -> HTTP ${res.status}: ${JSON.stringify(json)}`);
   }
   return json;
 }
@@ -186,9 +183,7 @@ async function main() {
     const driverDeadline = Date.now() + DRIVER_STARTUP_TIMEOUT_MS;
     for (;;) {
       if (driverExited) {
-        throw new Error(
-          `tauri-driver ${driverExitReason} during startup; ${driverDiagnostic()}`,
-        );
+        throw new Error(`tauri-driver ${driverExitReason} during startup; ${driverDiagnostic()}`);
       }
       try {
         await webdriver("GET", "/status");
@@ -220,18 +215,16 @@ async function main() {
       sessionId = session.value?.sessionId;
       if (!sessionId) {
         throw new Error(
-          `no sessionId in response: ${JSON.stringify(session)}; ` +
-            driverDiagnostic(),
+          `no sessionId in response: ${JSON.stringify(session)}; ` + driverDiagnostic(),
         );
       }
       log(`session ${sessionId} started, app launched on ${path}`);
 
       const execute = async (script) => {
-        const res = await webdriver(
-          "POST",
-          `/session/${sessionId}/execute/sync`,
-          { script, args: [] },
-        );
+        const res = await webdriver("POST", `/session/${sessionId}/execute/sync`, {
+          script,
+          args: [],
+        });
         return res.value;
       };
 
@@ -276,9 +269,7 @@ async function main() {
     }
     console.log("[OK] generated column renders alongside the ordinary ones");
     if (!state.path.includes("smoke.sqlite")) {
-      throw new Error(
-        `toolbar path does not show the opened database: "${state.path}"`,
-      );
+      throw new Error(`toolbar path does not show the opened database: "${state.path}"`);
     }
     console.log("[OK] toolbar shows the opened database path");
     await closeSession();

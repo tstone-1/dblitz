@@ -13,14 +13,15 @@ import { describe, expect, it } from "vitest";
 type Association = { ext: string[]; role?: string; rank?: string; contentTypes?: string[] };
 
 const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta.url), "utf8");
-const associations = (path: string): Association[] => JSON.parse(read(path)).bundle.fileAssociations;
+const associations = (path: string): Association[] =>
+  JSON.parse(read(path)).bundle.fileAssociations;
 
 const main = associations("src-tauri/tauri.conf.json");
 const macos = associations("src-tauri/tauri.macos.conf.json");
 // The extensions the Windows setting writes, read from the Rust source.
-const openWith = [...read("src-tauri/src/platform/open_with.rs").matchAll(/^\s*\("(\w+)", "[^"]+"\),$/gm)].map(
-  (m) => m[1],
-);
+const openWith = [
+  ...read("src-tauri/src/platform/open_with.rs").matchAll(/^\s*\("(\w+)", "[^"]+"\),$/gm),
+].map((m) => m[1]);
 
 describe("file associations", () => {
   it("associates no CSV or JSON extension on any platform by default", () => {

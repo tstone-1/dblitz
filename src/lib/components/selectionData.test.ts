@@ -8,11 +8,17 @@ describe("buildSelectionData", () => {
     selection.setSelection({ row: 0, col: 0 }, { row: 0, col: 1 });
     const ready = Promise.withResolvers<string[][]>();
     const action = buildSelectionData({
-      ...selection.snapshot(), columns: ["A", "B"], getRow: () => null, getRows: () => ready.promise,
+      ...selection.snapshot(),
+      columns: ["A", "B"],
+      getRow: () => null,
+      getRows: () => ready.promise,
     });
     selection.setSelection({ row: 1, col: 1 }, { row: 1, col: 1 });
     ready.resolve([["first", "second"]]);
-    await expect(action).resolves.toMatchObject({ headers: ["A", "B"], rows: [["first", "second"]] });
+    await expect(action).resolves.toMatchObject({
+      headers: ["A", "B"],
+      rows: [["first", "second"]],
+    });
   });
 
   it("loads unloaded virtual rows before serializing a selection", async () => {
@@ -149,9 +155,7 @@ describe("selectionColumnTypes", () => {
       getRow: () => ["1", "00123"],
     });
 
-    expect(selectionColumnTypes(data!.columnIndices, ["INTEGER", "TEXT"])).toEqual([
-      "INTEGER",
-    ]);
+    expect(selectionColumnTypes(data!.columnIndices, ["INTEGER", "TEXT"])).toEqual(["INTEGER"]);
   });
 
   it("reports an unknown type as empty rather than guessing a neighbour's", () => {

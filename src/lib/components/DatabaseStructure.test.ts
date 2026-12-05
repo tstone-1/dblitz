@@ -8,7 +8,10 @@ vi.mock("#lib/store.svelte.ts", () => ({
   appState: {
     dbPath: "/example.sqlite",
     dbOpenGeneration: 1,
-    tables: [{ name: "alpha", row_count: 1 }, { name: "beta", row_count: 1 }],
+    tables: [
+      { name: "alpha", row_count: 1 },
+      { name: "beta", row_count: 1 },
+    ],
   },
 }));
 vi.mock("#lib/ipc.ts", () => ({ getSchema: async () => [], getColumns: vi.fn() }));
@@ -33,7 +36,9 @@ it("clears the rendered columns as soon as another table is selected, including 
     expect(target.querySelector(".col-name")).toBeNull();
     expect(target.querySelector("[role=status]")?.textContent).toBe("Loading columns...");
     pending.reject(new Error("synthetic read failure"));
-    await vi.waitFor(() => expect(target.querySelector("[role=status]")?.textContent).toBe("Could not load columns."));
+    await vi.waitFor(() =>
+      expect(target.querySelector("[role=status]")?.textContent).toBe("Could not load columns."),
+    );
     expect(target.querySelector(".col-name")).toBeNull();
     beta.click();
     await vi.waitFor(() => expect(target.querySelector(".col-name")?.textContent).toBe("beta_id"));

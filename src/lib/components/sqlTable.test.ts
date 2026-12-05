@@ -34,9 +34,9 @@ describe("primaryTableFromSql", () => {
   });
 
   it("ignores the FROM inside a subquery and picks the outer table", () => {
-    expect(
-      primaryTableFromSql("SELECT * FROM outer WHERE id IN (SELECT id FROM inner)"),
-    ).toBe("outer");
+    expect(primaryTableFromSql("SELECT * FROM outer WHERE id IN (SELECT id FROM inner)")).toBe(
+      "outer",
+    );
   });
 
   it("skips a CTE body FROM and returns the outer FROM", () => {
@@ -57,15 +57,13 @@ describe("primaryTableFromSql", () => {
   });
 
   it("does not treat FROM inside a string literal as the keyword", () => {
-    expect(primaryTableFromSql("SELECT 'from here' AS note FROM journal")).toBe(
-      "journal",
-    );
+    expect(primaryTableFromSql("SELECT 'from here' AS note FROM journal")).toBe("journal");
   });
 
   it("ignores FROM inside comments", () => {
-    expect(
-      primaryTableFromSql("SELECT * /* from nope */ FROM real_tbl -- from also nope"),
-    ).toBe("real_tbl");
+    expect(primaryTableFromSql("SELECT * /* from nope */ FROM real_tbl -- from also nope")).toBe(
+      "real_tbl",
+    );
   });
 
   it("does not treat a -- inside a string literal as a comment", () => {
@@ -73,9 +71,7 @@ describe("primaryTableFromSql", () => {
   });
 
   it("does not treat a /* */ inside a string literal as a comment", () => {
-    expect(primaryTableFromSql("SELECT '/* not a comment */' AS x FROM ledger")).toBe(
-      "ledger",
-    );
+    expect(primaryTableFromSql("SELECT '/* not a comment */' AS x FROM ledger")).toBe("ledger");
   });
 
   it("skips a real comment sitting between FROM and the table name", () => {
@@ -97,13 +93,15 @@ describe("resolveResultColumnColors", () => {
     ["dark", "#fde8e8", "#3b1c1c"],
     ["light", "#3b1c1c", "#fde8e8"],
   ] as const)("uses the %s palette for SQL result columns", (theme, saved, expected) => {
-    expect(resolveResultColumnColors({
-      sql: "SELECT id FROM sample",
-      columns: ["id"],
-      tableNames: ["sample"],
-      theme,
-      getColumnColors: () => ({ id: saved }),
-    })).toEqual({ id: expected });
+    expect(
+      resolveResultColumnColors({
+        sql: "SELECT id FROM sample",
+        columns: ["id"],
+        tableNames: ["sample"],
+        theme,
+        getColumnColors: () => ({ id: saved }),
+      }),
+    ).toEqual({ id: expected });
   });
 
   it("colors only columns saved for the FROM table", () => {
@@ -168,16 +166,26 @@ describe("resolveResultColumnColors", () => {
 });
 
 it("preserves a saved color on a column named __proto__", () => {
-  const colors = resolveResultColumnColors({ sql: "SELECT * FROM items", columns: ["__proto__"],
-    tableNames: ["items"], theme: "light", getColumnColors: () => ({ ["__proto__"]: "#fff" }) });
+  const colors = resolveResultColumnColors({
+    sql: "SELECT * FROM items",
+    columns: ["__proto__"],
+    tableNames: ["items"],
+    theme: "light",
+    getColumnColors: () => ({ ["__proto__"]: "#fff" }),
+  });
   expect(Object.hasOwn(colors, "__proto__")).toBe(true);
   expect(colors["__proto__"]).toBe("#fff");
 });
 
 it("only reads explicitly saved column colors", () => {
-  const args = { sql: "SELECT constructor FROM items", columns: ["constructor"],
-    tableNames: ["items"], theme: "light" as const };
+  const args = {
+    sql: "SELECT constructor FROM items",
+    columns: ["constructor"],
+    tableNames: ["items"],
+    theme: "light" as const,
+  };
   expect(resolveResultColumnColors({ ...args, getColumnColors: () => ({}) })).toEqual({});
-  expect(resolveResultColumnColors({ ...args, getColumnColors: () => ({ constructor: "#fff" }) }))
-    .toEqual({ constructor: "#fff" });
+  expect(
+    resolveResultColumnColors({ ...args, getColumnColors: () => ({ constructor: "#fff" }) }),
+  ).toEqual({ constructor: "#fff" });
 });

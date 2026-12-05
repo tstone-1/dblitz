@@ -115,7 +115,9 @@
       {:else}
         {columns.length} columns
       {/if}
-      <span class="finder-hint">&uarr;&darr; navigate &middot; Enter locate &middot; Esc close</span>
+      <span class="finder-hint">
+        &uarr;&darr; navigate &middot; Enter locate &middot; Esc close
+      </span>
     </div>
     <div class="finder-list" bind:this={listEl}>
       {#each matches as col, i (col)}
@@ -205,7 +207,7 @@
     color: var(--text-primary);
     text-align: left;
     font-size: 12px;
-    font-family: 'Cascadia Code', 'Cascadia Mono', 'Fira Code', 'Consolas', monospace;
+    font-family: "Cascadia Code", "Cascadia Mono", "Fira Code", "Consolas", monospace;
     cursor: pointer;
   }
   .finder-item.selected {

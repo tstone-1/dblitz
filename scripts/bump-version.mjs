@@ -92,7 +92,7 @@ function tomlTables(toml, header, accept = () => true) {
   /** @type {[number, number][]} */
   const out = [];
   const g = new RegExp(header.source, "gm");
-  for (let m; (m = g.exec(toml)); ) {
+  for (let m; (m = g.exec(toml));) {
     const start = m.index + m[0].length;
     const next = /^\[/m.exec(toml.slice(start));
     const end = next ? start + next.index : toml.length;
@@ -148,7 +148,13 @@ export function bumpVersionFiles(files, version, options = {}) {
   let packageLock = replaceFirst(files.packageLock, VERSION_KEY, version, "package-lock.json");
   const root = /"packages"\s*:\s*\{\s*""\s*:\s*\{/.exec(packageLock);
   if (!root) throw new Error('package-lock.json: no packages[""] entry');
-  packageLock = replaceFirst(packageLock, VERSION_KEY, version, 'package-lock.json packages[""]', root.index);
+  packageLock = replaceFirst(
+    packageLock,
+    VERSION_KEY,
+    version,
+    'package-lock.json packages[""]',
+    root.index,
+  );
   assertOnlyVersionChanged(
     files.packageLock,
     packageLock,
@@ -164,7 +170,12 @@ export function bumpVersionFiles(files, version, options = {}) {
   if (!pkg) throw new Error("src-tauri/Cargo.toml: no [package] table");
   const cargoToml =
     files.cargoToml.slice(0, pkg[0]) +
-    replaceFirst(files.cargoToml.slice(pkg[0], pkg[1]), TOML_VERSION, version, "src-tauri/Cargo.toml") +
+    replaceFirst(
+      files.cargoToml.slice(pkg[0], pkg[1]),
+      TOML_VERSION,
+      version,
+      "src-tauri/Cargo.toml",
+    ) +
     files.cargoToml.slice(pkg[1]);
 
   const crate = cargoPackageName(files.cargoToml);
@@ -174,7 +185,9 @@ export function bumpVersionFiles(files, version, options = {}) {
     (body) => /^name\s*=\s*"([^"]+)"/m.exec(body)?.[1] === crate,
   );
   if (locked.length !== 1) {
-    throw new Error(`src-tauri/Cargo.lock: expected one [[package]] entry for "${crate}", found ${locked.length}`);
+    throw new Error(
+      `src-tauri/Cargo.lock: expected one [[package]] entry for "${crate}", found ${locked.length}`,
+    );
   }
   const [[ls, le]] = locked;
   const cargoLock =
@@ -182,8 +195,18 @@ export function bumpVersionFiles(files, version, options = {}) {
     replaceFirst(files.cargoLock.slice(ls, le), TOML_VERSION, version, "src-tauri/Cargo.lock") +
     files.cargoLock.slice(le);
 
-  const tauriConf = replaceFirst(files.tauriConf, VERSION_KEY, version, "src-tauri/tauri.conf.json");
-  assertOnlyVersionChanged(files.tauriConf, tauriConf, (o) => (o.version = ""), "src-tauri/tauri.conf.json");
+  const tauriConf = replaceFirst(
+    files.tauriConf,
+    VERSION_KEY,
+    version,
+    "src-tauri/tauri.conf.json",
+  );
+  assertOnlyVersionChanged(
+    files.tauriConf,
+    tauriConf,
+    (o) => (o.version = ""),
+    "src-tauri/tauri.conf.json",
+  );
 
   const updated = {
     packageJson,
@@ -211,7 +234,9 @@ function bumpChangelog(changelog, version, releaseDate) {
   const unreleased = /^(## \[)(\d+\.\d+\.\d+)(\] - Unreleased)$/gm;
   const pending = [...changelog.matchAll(unreleased)];
   if (pending.length > 1) {
-    throw new Error(`CHANGELOG.md has ${pending.length} "Unreleased" headings; expected at most one`);
+    throw new Error(
+      `CHANGELOG.md has ${pending.length} "Unreleased" headings; expected at most one`,
+    );
   }
 
   let text = changelog;
@@ -219,7 +244,9 @@ function bumpChangelog(changelog, version, releaseDate) {
     if (pending.length === 1) {
       text = text.replace(unreleased, `$1${version}$3`);
     } else if (releaseDate !== undefined) {
-      throw new Error(`CHANGELOG.md has no section for ${version}; write its notes before --release`);
+      throw new Error(
+        `CHANGELOG.md has no section for ${version}; write its notes before --release`,
+      );
     } else {
       const newest = /^## \[/m.exec(text);
       const at = newest ? newest.index : text.length;
@@ -297,9 +324,15 @@ if (isMainModule(import.meta)) {
     process.exit(1);
   }
   const changed = Object.entries(paths)
-    .filter(([k]) => after[/** @type {keyof typeof paths} */ (k)] !== before[/** @type {keyof typeof paths} */ (k)])
+    .filter(
+      ([k]) =>
+        after[/** @type {keyof typeof paths} */ (k)] !==
+        before[/** @type {keyof typeof paths} */ (k)],
+    )
     .map(([, p]) => p);
-  console.log(`[OK] ${current} -> ${version}; wrote ${changed.join(", ") || "nothing (already there)"}.`);
+  console.log(
+    `[OK] ${current} -> ${version}; wrote ${changed.join(", ") || "nothing (already there)"}.`,
+  );
   console.log(
     releaseDate === undefined
       ? "     Version files agree. Re-run with --release to date the CHANGELOG heading."

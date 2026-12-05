@@ -267,10 +267,20 @@ describe.skipIf(process.platform !== "win32")("local portable build verification
       const exe = join(release, "dblitz.exe");
       writeFileSync(exe, "previous test output");
       const env = { ...process.env, FIXTURE_EXE: process.execPath };
-      const version = spawnSync("pwsh", ["-NoProfile", "-Command",
-        "(Get-Item -LiteralPath $env:FIXTURE_EXE).VersionInfo.ProductVersion"], { env, encoding: "utf8" });
+      const version = spawnSync(
+        "pwsh",
+        [
+          "-NoProfile",
+          "-Command",
+          "(Get-Item -LiteralPath $env:FIXTURE_EXE).VersionInfo.ProductVersion",
+        ],
+        { env, encoding: "utf8" },
+      );
       expect(version.status).toBe(0);
-      writeFileSync(join(dir, "src-tauri", "tauri.conf.json"), JSON.stringify({ version: version.stdout.trim() }));
+      writeFileSync(
+        join(dir, "src-tauri", "tauri.conf.json"),
+        JSON.stringify({ version: version.stdout.trim() }),
+      );
       const run = (batch: string) => {
         writeFileSync(cli, `@echo off\r\n${batch}\r\n`);
         return spawnSync("pwsh", ["-NoProfile", "-File", script], { env, encoding: "utf8" });
@@ -344,7 +354,9 @@ describe("workflow jobs are bounded and least-privileged", () => {
       (l) => !l.trimStart().startsWith("#"),
     );
     // The publish job only needs the updater signature verifier.
-    const installs = lines.filter((l) => /apt-get install/.test(l) && l.trim() !== "sudo apt-get install -y minisign");
+    const installs = lines.filter(
+      (l) => /apt-get install/.test(l) && l.trim() !== "sudo apt-get install -y minisign",
+    );
     expect(installs.length).toBeGreaterThan(0);
     const inline = installs.filter((l) => !/apt-get install -y \$deps\b/.test(l));
     expect(inline).toEqual([]);
@@ -402,7 +414,7 @@ describe("run blocks take runner values from the environment", () => {
     // variable, multi-line and one-line forms both.
     const blocks = runBlocks(readText(".github/workflows/release.yml"));
     expect(blocks.filter((b) => b.includes("GITHUB_REF_NAME")).length).toBeGreaterThanOrEqual(6);
-    const publish = blocks.find(block => block.includes('gh release edit "$GITHUB_REF_NAME"'));
+    const publish = blocks.find((block) => block.includes('gh release edit "$GITHUB_REF_NAME"'));
     expect(publish).toContain("set -euo pipefail");
     expect(publish).toContain("latestRelease{tagName}");
     expect(publish).toContain('python3 scripts/release-latest.py "$GITHUB_REF_NAME"');
@@ -412,24 +424,33 @@ describe("run blocks take runner values from the environment", () => {
 
 it("only exports a numeric draft ID and can retry a failed lookup", () => {
   const job = jobs(readText(".github/workflows/release.yml")).get("create-release")!;
-  const block = runBlocks(job).find(body => body.includes("gh release create"));
+  const block = runBlocks(job).find((body) => body.includes("gh release create"));
   expect(block).toBeDefined();
   const script = block!.replace(/^ {10}/gm, "");
   const dir = mkdtempSync(join(tmpdir(), "dblitz-draft-"));
-  const simulate = (lookup: string) => spawnSync("bash", ["-e", "-c", [
-    'export RUNNER_TEMP=. GITHUB_OUTPUT=result GITHUB_REF_NAME=v26.11.9',
-    'gh() {',
-    '  case "$2" in',
-    '    create) (set -C; echo draft > draft) ;;',
-    '    view) test -f draft || return 1',
-    '          if [[ "$*" == *databaseId* ]]; then',
-    '            case "$LOOKUP" in fail) return 1 ;; draft) echo 19 ;; published) return 0 ;; esac',
-    '          fi ;;',
-    '    *) return 1 ;;',
-    '  esac',
-    '}',
-    script,
-  ].join("\n")], { cwd: dir, env: { ...process.env, LOOKUP: lookup }, encoding: "utf8" });
+  const simulate = (lookup: string) =>
+    spawnSync(
+      "bash",
+      [
+        "-e",
+        "-c",
+        [
+          "export RUNNER_TEMP=. GITHUB_OUTPUT=result GITHUB_REF_NAME=v26.11.9",
+          "gh() {",
+          '  case "$2" in',
+          "    create) (set -C; echo draft > draft) ;;",
+          "    view) test -f draft || return 1",
+          '          if [[ "$*" == *databaseId* ]]; then',
+          '            case "$LOOKUP" in fail) return 1 ;; draft) echo 19 ;; published) return 0 ;; esac',
+          "          fi ;;",
+          "    *) return 1 ;;",
+          "  esac",
+          "}",
+          script,
+        ].join("\n"),
+      ],
+      { cwd: dir, env: { ...process.env, LOOKUP: lookup }, encoding: "utf8" },
+    );
   try {
     writeFileSync(join(dir, "result"), "");
     expect(simulate("fail").status).toBe(1);
@@ -446,36 +467,55 @@ it("only exports a numeric draft ID and can retry a failed lookup", () => {
 
 it("chooses Latest by numeric CalVer and fails closed on an unreadable release", () => {
   const python = process.platform === "win32" ? "python" : "python3";
-  const run = (response: unknown) => spawnSync(python, ["scripts/release-latest.py", "v26.11.9"], {
-    cwd: root, input: JSON.stringify(response), encoding: "utf8",
-  });
-  for (const [tag, expected] of [[null, "true"], ["v26.11.8", "true"], ["v26.11.9", "true"], ["v26.11.10", "false"]]) {
+  const run = (response: unknown) =>
+    spawnSync(python, ["scripts/release-latest.py", "v26.11.9"], {
+      cwd: root,
+      input: JSON.stringify(response),
+      encoding: "utf8",
+    });
+  for (const [tag, expected] of [
+    [null, "true"],
+    ["v26.11.8", "true"],
+    ["v26.11.9", "true"],
+    ["v26.11.10", "false"],
+  ]) {
     const result = run({ data: { repository: { latestRelease: tag && { tagName: tag } } } });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout.trim()).toBe(expected);
   }
-  for (const bad of [{ errors: [{}] }, { data: { repository: {} } },
-    { data: { repository: { latestRelease: { tagName: "invalid" } } } }]) {
+  for (const bad of [
+    { errors: [{}] },
+    { data: { repository: {} } },
+    { data: { repository: { latestRelease: { tagName: "invalid" } } } },
+  ]) {
     expect(run(bad).status).not.toBe(0);
   }
 });
 
 it("keeps an older release retry from replacing a newer Homebrew cask", () => {
   const workflow = readText(".github/workflows/release.yml");
-  const script = workflow.match(/python3 - "\$VERSION" "\$ARM_SHA" "\$INTEL_SHA" <<'PY'\n([\s\S]+?)\n {10}PY\n/)?.[1];
+  const script = workflow.match(
+    /python3 - "\$VERSION" "\$ARM_SHA" "\$INTEL_SHA" <<'PY'\n([\s\S]+?)\n {10}PY\n/,
+  )?.[1];
   expect(script).toBeDefined();
   const source = script!.replace(/^ {10}/gm, "");
   const dir = mkdtempSync(join(tmpdir(), "dblitz-cask-"));
   try {
     mkdirSync(join(dir, "Casks"));
     const path = join(dir, "Casks", "dblitz.rb");
-    const original = '  version "26.11.10"\n  sha256 arm:   "' + "0".repeat(64)
-      + '",\n         intel: "' + "1".repeat(64) + '"\n';
+    const original =
+      '  version "26.11.10"\n  sha256 arm:   "' +
+      "0".repeat(64) +
+      '",\n         intel: "' +
+      "1".repeat(64) +
+      '"\n';
     for (const version of ["26.11.9", "26.11.10", "26.12.0"]) {
       writeFileSync(path, original);
       const python = process.platform === "win32" ? "python" : "python3";
       const run = spawnSync(python, ["-", version, "2".repeat(64), "3".repeat(64)], {
-        cwd: dir, input: source, encoding: "utf8",
+        cwd: dir,
+        input: source,
+        encoding: "utf8",
       });
       expect(run.status, run.stderr).toBe(0);
       const cask = readFileSync(path, "utf8");

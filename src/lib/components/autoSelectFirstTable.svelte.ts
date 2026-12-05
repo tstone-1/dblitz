@@ -5,7 +5,8 @@ export function createAutoSelectFirstTable(onSelect: (name: string) => void): ()
   let selectedGeneration = 0;
   return () => {
     const generation = appState.dbOpenGeneration;
-    if (!appState.dbPath || appState.tables.length !== 1 || generation === selectedGeneration) return;
+    if (!appState.dbPath || appState.tables.length !== 1 || generation === selectedGeneration)
+      return;
     selectedGeneration = generation;
     onSelect(appState.tables[0].name);
   };

@@ -9,13 +9,19 @@ import { executeSql } from "./ipc";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
 vi.mock("#lib/ipc.ts", async (original) => ({
-  ...await original<typeof import("./ipc")>(),
+  ...(await original<typeof import("./ipc")>()),
   getInitialFile: async () => null,
   validateSql: async () => ({ error: null }),
-  executeSql: vi.fn(async () => ({ columns: [], rows: [], column_types: [], error: null, truncated: false })),
+  executeSql: vi.fn(async () => ({
+    columns: [],
+    rows: [],
+    column_types: [],
+    error: null,
+    truncated: false,
+  })),
 }));
-vi.mock("./updaterCommands", async original => ({
-  ...await original<typeof import("./updaterCommands")>(),
+vi.mock("./updaterCommands", async (original) => ({
+  ...(await original<typeof import("./updaterCommands")>()),
   updateStatus: async () => ({ currentVersion: "1", updated: false, selfUpdateSupported: false }),
   getCheckForUpdatesOnStartup: async () => false,
 }));
@@ -26,7 +32,14 @@ let page: ReturnType<typeof mount>;
 beforeEach(() => {
   window.localStorage.clear();
   target = document.body.appendChild(document.createElement("div"));
-  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   page = mount(Page, { target });
   flushSync();
 });
@@ -66,11 +79,11 @@ it("executes the clicked history entry even when its editor text has a selection
   await vi.waitFor(() => expect(executeSql).toHaveBeenLastCalledWith("SELECT 7"));
 });
 
-it.each(["input", "div"])("a native copy in a %s retires a pending grid write", async tag => {
+it.each(["input", "div"])("a native copy in a %s retires a pending grid write", async (tag) => {
   const publish = beginClipboardCopy();
   const field = target.appendChild(document.createElement(tag));
   if (tag === "div") field.contentEditable = "true";
-  field.addEventListener("copy", event => event.stopPropagation());
+  field.addEventListener("copy", (event) => event.stopPropagation());
   expect(field.dispatchEvent(new Event("copy", { bubbles: true, cancelable: true }))).toBe(true);
   const write = vi.fn(async () => {});
   expect(await publish(write)).toBe(false);

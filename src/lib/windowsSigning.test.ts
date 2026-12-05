@@ -41,7 +41,9 @@ describe("Windows signing configuration", () => {
     const policy = readme.split("## Code signing policy")[1]?.split("### Privacy")[0];
     expect(policy).toContain("(.github/workflows/release.yml)");
     expect(policy).toContain("(.github/workflows/sign-rehearsal.yml)");
-    expect(policy?.replace(/\s+/g, " ")).toContain("a copy of the signing client and an old unsigned installer");
+    expect(policy?.replace(/\s+/g, " ")).toContain(
+      "a copy of the signing client and an old unsigned installer",
+    );
     expect(rehearsal).toContain("Copy-Item (Get-Command ssign).Source work\\plain.exe");
     expect(rehearsal).toContain("--pattern '*_x64-setup.exe'");
   });
@@ -55,8 +57,7 @@ describe("Windows signing configuration", () => {
     // signing login.
     const main = readJson("src-tauri/tauri.conf.json");
     const mainWindows = (main.bundle as Record<string, unknown>).windows as
-      | Record<string, unknown>
-      | undefined;
+      Record<string, unknown> | undefined;
     expect(mainWindows?.signCommand).toBeUndefined();
   });
 
@@ -156,9 +157,12 @@ describe("release workflow Windows signing", () => {
     );
     const matrix = build.slice(build.indexOf("matrix:"), build.indexOf("runs-on:"));
     expect(matrix).toContain("signs-windows: true");
-    expect(matrix.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n")).not.toContain(
-      "github.workspace",
-    );
+    expect(
+      matrix
+        .split("\n")
+        .filter((l) => !l.trim().startsWith("#"))
+        .join("\n"),
+    ).not.toContain("github.workspace");
   });
 
   it("leaves no token in the checkout of the job that builds the signing client", () => {
@@ -168,7 +172,10 @@ describe("release workflow Windows signing", () => {
   });
 
   it("removes the signing session and prints the log even when the build failed", () => {
-    for (const name of ["Remove the Windows signing session", "Show what the signing client said"]) {
+    for (const name of [
+      "Remove the Windows signing session",
+      "Show what the signing client said",
+    ]) {
       const step = steps(build).find((s) => s.startsWith(`name: ${name}\n`));
       expect(step).toBeDefined();
       expect(step).toMatch(/^ {8}if: always\(\) && matrix\.signs-windows$/m);
@@ -206,11 +213,15 @@ describe("release workflow Windows signing", () => {
     // the disk, the uninstaller among it.
     expect(step).toContain("scripts/verify-signature.ps1 -Signer $signer -Path $setup, $portable");
     expect(step).toContain("'uninstall.exe'");
-    expect(step).toContain("scripts/verify-signature.ps1 -Signer $signer -Path $installed.FullName");
+    expect(step).toContain(
+      "scripts/verify-signature.ps1 -Signer $signer -Path $installed.FullName",
+    );
     // The installer is found by the leg's architecture, and the executable
     // is checked to be built for it.
     expect(step).toContain("WINDOWS_ARCH: ${{ matrix.windows-arch }}");
-    expect(step).toContain('$setup = "$bundle/nsis/${name}_$($conf.version)_$($env:WINDOWS_ARCH)-setup.exe"');
+    expect(step).toContain(
+      '$setup = "$bundle/nsis/${name}_$($conf.version)_$($env:WINDOWS_ARCH)-setup.exe"',
+    );
     expect(step).toContain("$machines = @{ x64 = 0x8664; arm64 = 0xAA64 }");
     expect(step).toContain("$machine -ne $machines[$env:WINDOWS_ARCH]");
     // The upload takes the file the step read.
@@ -237,7 +248,9 @@ describe("everything that signs logs in one at a time, with the same client", ()
     expect(build).toMatch(
       /concurrency:\n {6}group: \$\{\{ matrix\.signs-windows && 'certum-signing' \|\| format\(/,
     );
-    expect(rehearsal).toMatch(/^concurrency:\n {2}group: certum-signing\n {2}cancel-in-progress: false$/m);
+    expect(rehearsal).toMatch(
+      /^concurrency:\n {2}group: certum-signing\n {2}cancel-in-progress: false$/m,
+    );
     expect(build).toMatch(/group: .*certum-signing.*\n {6}cancel-in-progress: false/);
   });
 
@@ -313,11 +326,15 @@ describe("everything that signs logs in one at a time, with the same client", ()
       expect(at("cargo install --locked")).toBeGreaterThan(miss);
       expect(at("cargo install --locked")).toBeLessThan(end);
       expect(at("& (Join-Path $bin 'ssign.exe') --version")).toBeGreaterThan(end);
-      expect(at("Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'scripts\\sign-windows.cmd') $bin -Force")).toBeGreaterThan(end);
+      expect(
+        at("Copy-Item (Join-Path $env:GITHUB_WORKSPACE 'scripts\\sign-windows.cmd') $bin -Force"),
+      ).toBeGreaterThan(end);
       expect(at("Add-Content -Path $env:GITHUB_PATH -Value $bin")).toBeGreaterThan(end);
     }
     // In the release the cache step runs on the signing leg only.
-    const restore = steps(build).find((s) => s.startsWith("name: Restore the Windows signing client\n"));
+    const restore = steps(build).find((s) =>
+      s.startsWith("name: Restore the Windows signing client\n"),
+    );
     expect(restore).toMatch(/^ {8}if: matrix\.signs-windows$/m);
   });
 
@@ -330,7 +347,9 @@ describe("everything that signs logs in one at a time, with the same client", ()
     expect(doc).toContain("only caches saved on the default branch");
     expect(doc).toContain("After changing `SSIGN_REV`, run the rehearsal on `main` once");
     expect(doc).not.toMatch(/built from (the|its) (pinned commit|source) in every run/);
-    expect(readText("docs/agent-notes.md")).not.toMatch(/built from the pinned commit in every run/);
+    expect(readText("docs/agent-notes.md")).not.toMatch(
+      /built from the pinned commit in every run/,
+    );
   });
 
   it("keeps the rehearsal away from pull requests and inside the environment", () => {

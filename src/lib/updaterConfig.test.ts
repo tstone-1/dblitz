@@ -105,7 +105,9 @@ describe("release workflow updater wiring", () => {
       .split("\n")
       .filter((line) => !line.trimStart().startsWith("#"))
       .join("\n");
-    expect(code).toMatch(/^ {4}strategy:\n {6}fail-fast: false\n {6}max-parallel: 1\n {6}matrix:$/m);
+    expect(code).toMatch(
+      /^ {4}strategy:\n {6}fail-fast: false\n {6}max-parallel: 1\n {6}matrix:$/m,
+    );
   });
 
   it("passes the signing key to the build", () => {
@@ -119,16 +121,23 @@ describe("release workflow updater wiring", () => {
   it("refuses to publish a release whose manifest is missing a platform", () => {
     // A leg that uploads no updater entry is green, so the manifest is read
     // back on the draft before `publish` flips it.
-    const publish = workflow.slice(workflow.indexOf("\n  publish:"), workflow.indexOf("\n  update-tap:"));
+    const publish = workflow.slice(
+      workflow.indexOf("\n  publish:"),
+      workflow.indexOf("\n  update-tap:"),
+    );
     const check = publish.indexOf("- name: Check the updater manifest covers every platform");
     const flip = publish.indexOf("- name: Publish release");
     expect(check).toBeGreaterThan(-1);
     expect(flip).toBeGreaterThan(check);
     const verify = publish.slice(check, flip);
-    expect(verify).toContain('python3 scripts/verify-update-manifest.py manifest "${GITHUB_REF_NAME#v}" src-tauri/tauri.conf.json');
-    expect(verify).toContain('repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100');
+    expect(verify).toContain(
+      'python3 scripts/verify-update-manifest.py manifest "${GITHUB_REF_NAME#v}" src-tauri/tauri.conf.json',
+    );
+    expect(verify).toContain("repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100");
     expect(verify).toContain("| jq -e 'add");
-    expect(verify).toContain('python3 scripts/verify-update-manifest.py manifest "${GITHUB_REF_NAME#v}" manifest/previous-config.json');
+    expect(verify).toContain(
+      'python3 scripts/verify-update-manifest.py manifest "${GITHUB_REF_NAME#v}" manifest/previous-config.json',
+    );
   });
 
   it("points the Windows manifest entry at the NSIS installer", () => {

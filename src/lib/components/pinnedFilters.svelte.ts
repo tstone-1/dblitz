@@ -12,11 +12,16 @@
 import type { ColumnFilterValue, ViewConfig } from "#lib/ipc.ts";
 import type { PinState } from "./pinLabel";
 
-export function livePinnedFilters(config: ViewConfig, columns: string[]): Record<string, ColumnFilterValue> {
+export function livePinnedFilters(
+  config: ViewConfig,
+  columns: string[],
+): Record<string, ColumnFilterValue> {
   const live = new Set(columns);
-  return Object.fromEntries(Object.entries(config.pinned_filters)
-    .filter(([name]) => live.has(name))
-    .map(([name, filter]) => [name, { ...filter }]));
+  return Object.fromEntries(
+    Object.entries(config.pinned_filters)
+      .filter(([name]) => live.has(name))
+      .map(([name, filter]) => [name, { ...filter }]),
+  );
 }
 
 export interface PinnedFiltersDeps {
@@ -86,7 +91,10 @@ export function createPinnedFilters(deps: PinnedFiltersDeps) {
     const f = Object.hasOwn(filters, col) ? filters[col] : undefined;
     if (!f || f.value.trim() === "") return; // no-op for empty input
     deps.updateConfig(selectedTable, (cfg) => {
-      cfg.pinned_filters = { ...cfg.pinned_filters, [col]: { value: f.value, is_regex: f.is_regex } };
+      cfg.pinned_filters = {
+        ...cfg.pinned_filters,
+        [col]: { value: f.value, is_regex: f.is_regex },
+      };
     });
   }
 
@@ -203,13 +211,21 @@ export function createPinnedFilters(deps: PinnedFiltersDeps) {
     e.stopPropagation();
     globalPinCtx = { x: e.clientX, y: e.clientY };
   }
-  function closeGlobalPinCtx() { globalPinCtx = null; }
+  function closeGlobalPinCtx() {
+    globalPinCtx = null;
+  }
 
   return {
     // Reactive state — getters so consumers re-read each access.
-    get pinStates() { return pinStates; },
-    get globalFilterPinState() { return globalFilterPinState; },
-    get globalPinCtx() { return globalPinCtx; },
+    get pinStates() {
+      return pinStates;
+    },
+    get globalFilterPinState() {
+      return globalFilterPinState;
+    },
+    get globalPinCtx() {
+      return globalPinCtx;
+    },
 
     // Column-level handlers (passed to DataGrid as event callbacks).
     togglePinColumnFilter,

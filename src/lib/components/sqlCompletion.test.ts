@@ -60,7 +60,10 @@ describe("statementBounds", () => {
 describe("statementRanges", () => {
   it("skips blank and comment-only statements and trims each range", () => {
     const sql = "SELECT 1;  ; -- only a comment\n;\n  SELECT ';' ;";
-    expect(statementRanges(sql).map((r) => sql.slice(r.from, r.to))).toEqual(["SELECT 1", "SELECT ';'"]);
+    expect(statementRanges(sql).map((r) => sql.slice(r.from, r.to))).toEqual([
+      "SELECT 1",
+      "SELECT ';'",
+    ]);
   });
 });
 
@@ -103,7 +106,10 @@ describe("tablesInStatement", () => {
 
 describe("qualifiersInStatement", () => {
   it("maps table names and aliases, with and without AS", () => {
-    const q = qualifiersInStatement("SELECT * FROM users u JOIN orders AS o ON o.user_id = u.id", tables);
+    const q = qualifiersInStatement(
+      "SELECT * FROM users u JOIN orders AS o ON o.user_id = u.id",
+      tables,
+    );
     expect(q.get("u")).toBe("users");
     expect(q.get("o")).toBe("orders");
     expect(q.get("users")).toBe("users");
@@ -138,10 +144,18 @@ describe("quoteIdent", () => {
     try {
       db.exec('CREATE TABLE t("current_date", "current_time", "current_timestamp")');
       db.exec("INSERT INTO t VALUES ('date value', 'time value', 'timestamp value')");
-      const options = buildOptions("column", { columns: { t: names }, types: {}, engine: "sqlite" }, "SELECT  FROM t");
-      const projection = names.map(name => options.find(option => option.label === name && option.type === "property")!.apply);
-      expect(Object.values(db.prepare("SELECT " + projection.join(", ") + " FROM t").get()!))
-        .toEqual(["date value", "time value", "timestamp value"]);
+      const options = buildOptions(
+        "column",
+        { columns: { t: names }, types: {}, engine: "sqlite" },
+        "SELECT  FROM t",
+      );
+      const projection = names.map(
+        (name) =>
+          options.find((option) => option.label === name && option.type === "property")!.apply,
+      );
+      expect(
+        Object.values(db.prepare("SELECT " + projection.join(", ") + " FROM t").get()!),
+      ).toEqual(["date value", "time value", "timestamp value"]);
     } finally {
       db.close();
     }
@@ -174,7 +188,9 @@ describe("buildOptions", () => {
   });
 
   it("inserts a column name that needs quoting quoted", () => {
-    const opt = buildOptions("column", schema, "SELECT  FROM users").find((o) => o.label === "created at")!;
+    const opt = buildOptions("column", schema, "SELECT  FROM users").find(
+      (o) => o.label === "created at",
+    )!;
     expect(opt.apply).toBe('"created at"');
   });
 
@@ -246,7 +262,8 @@ describe("sqlCompletionSource", () => {
   });
 
   it.each(["FROM orders o", "FROM users JOIN orders AS o ON users.id = o.user_id"])(
-    "offers alias columns after the dot for %s", from => {
+    "offers alias columns after the dot for %s",
+    (from) => {
       const r = complete("SELECT o.|  " + from)!;
       expect(r.options.map((o) => o.label)).toEqual(["id", "user_id", "total"]);
       expect(r.from).toBe("SELECT o.".length);
@@ -265,8 +282,9 @@ describe("sqlCompletionSource", () => {
   });
 });
 
-it.each(['"gross;net"', '"gross"";net"', '[gross;net]', '`gross;net`'])(
-  "keeps the quoted identifier %s in its statement", (alias) => {
+it.each(['"gross;net"', '"gross"";net"', "[gross;net]", "`gross;net`"])(
+  "keeps the quoted identifier %s in its statement",
+  (alias) => {
     const first = "SELECT 1 AS " + alias;
     const sql = first + "; SELECT 2";
     expect(statementAtCursor(sql, 2)).toEqual({ from: 0, to: first.length });
@@ -275,8 +293,12 @@ it.each(['"gross;net"', '"gross"";net"', '[gross;net]', '`gross;net`'])(
 );
 
 it.each(["SELECT [']'] AS v", "SELECT $$one;two$$", "SELECT $tag$one;two$tag$"])(
-  "keeps both DuckDB statements intact after %s", first => {
+  "keeps both DuckDB statements intact after %s",
+  (first) => {
     const sql = first + "; SELECT 2";
-    expect(statementRanges(sql, "duckdb").map(r => sql.slice(r.from,r.to))).toEqual([first, "SELECT 2"]);
+    expect(statementRanges(sql, "duckdb").map((r) => sql.slice(r.from, r.to))).toEqual([
+      first,
+      "SELECT 2",
+    ]);
   },
 );

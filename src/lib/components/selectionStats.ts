@@ -82,8 +82,7 @@ export function buildSelectionStats({
   // covers exactly one row and one column -- so `selectedCells` is redundant
   // too. See `cellTotal` below.
   const trackGeometry =
-    isSelected != null
-    && (selectedRowCount === undefined || selectedColumnCount === undefined);
+    isSelected != null && (selectedRowCount === undefined || selectedColumnCount === undefined);
 
   const capRow = Math.min(selection.r1, selection.r0 + maxRows - 1);
   const capped = capRow < selection.r1;
@@ -145,8 +144,12 @@ export function buildSelectionStats({
       const left = sumUnits * 10 ** (nextScale - sumScale);
       const right = units * 10 ** (nextScale - scale);
       const nextUnits = left + right;
-      if (!Number.isSafeInteger(left) || !Number.isSafeInteger(right)
-        || !Number.isSafeInteger(nextUnits) || nextScale > 308) {
+      if (
+        !Number.isSafeInteger(left) ||
+        !Number.isSafeInteger(right) ||
+        !Number.isSafeInteger(nextUnits) ||
+        nextScale > 308
+      ) {
         precisionLimited = true;
         allNumeric = false;
         numericStopped = true;
@@ -164,8 +167,8 @@ export function buildSelectionStats({
   }
 
   const boxCols = selection.c1 - selection.c0 + 1;
-  const nRows = selectedRowCount
-    ?? (isSelected ? selectedRows.size : selection.r1 - selection.r0 + 1);
+  const nRows =
+    selectedRowCount ?? (isSelected ? selectedRows.size : selection.r1 - selection.r0 + 1);
   const nCols = selectedColumnCount ?? (isSelected ? selectedCols.size : boxCols);
   // Only the scanned tally can answer this for a disjoint selection whose
   // geometry was measured here; with exact counts `nRows * nCols > 1` is an

@@ -96,19 +96,18 @@ export function createCellSelection() {
   let selecting = false;
 
   const bounds = $derived(rects.map(boundsOf));
-  const selectedRowCount = $derived(
-    coveredIndexCount(bounds.map((b) => [b.r0, b.r1])),
-  );
-  const selectedColumnCount = $derived(
-    coveredIndexCount(bounds.map((b) => [b.c0, b.c1])),
-  );
+  const selectedRowCount = $derived(coveredIndexCount(bounds.map((b) => [b.r0, b.r1])));
+  const selectedColumnCount = $derived(coveredIndexCount(bounds.map((b) => [b.c0, b.c1])));
   const hasMultipleSelectedCells = $derived(coversMultipleCells(bounds));
 
   // Union bounding box of every rectangle — used by the copy/export/stats
   // helpers and by "is there a selection at all?" checks. Null when empty.
   const sel = $derived.by<SelectionBounds | null>(() => {
     if (bounds.length === 0) return null;
-    let r0 = Infinity, r1 = -Infinity, c0 = Infinity, c1 = -Infinity;
+    let r0 = Infinity,
+      r1 = -Infinity,
+      c0 = Infinity,
+      c1 = -Infinity;
     for (const b of bounds) {
       if (b.r0 < r0) r0 = b.r0;
       if (b.r1 > r1) r1 = b.r1;
@@ -172,7 +171,7 @@ export function createCellSelection() {
   }
 
   function colIdxFromEvent(e: MouseEvent): number {
-    const cell = (e.target as HTMLElement).closest<HTMLElement>('[data-col]');
+    const cell = (e.target as HTMLElement).closest<HTMLElement>("[data-col]");
     return cell ? Number(cell.dataset.col) : -1;
   }
 
@@ -219,7 +218,7 @@ export function createCellSelection() {
     }
 
     selecting = true;
-    document.addEventListener('mouseup', onSelectionEnd);
+    document.addEventListener("mouseup", onSelectionEnd);
   }
 
   function onCellMouseEnter(rowIdx: number, colIdx: number) {
@@ -231,7 +230,7 @@ export function createCellSelection() {
 
   function onSelectionEnd() {
     selecting = false;
-    document.removeEventListener('mouseup', onSelectionEnd);
+    document.removeEventListener("mouseup", onSelectionEnd);
   }
 
   function handleContextMenu(e: MouseEvent, rowIdx: number) {
@@ -258,11 +257,13 @@ export function createCellSelection() {
   }
 
   function cleanup() {
-    document.removeEventListener('mouseup', onSelectionEnd);
+    document.removeEventListener("mouseup", onSelectionEnd);
   }
 
   return {
-    get sel() { return sel; },
+    get sel() {
+      return sel;
+    },
     snapshot() {
       const rectangles = bounds;
       return {
@@ -270,9 +271,15 @@ export function createCellSelection() {
         isSelected: (row: number, col: number) => rectangles.some((b) => contains(b, row, col)),
       };
     },
-    get selectedRowCount() { return selectedRowCount; },
-    get selectedColumnCount() { return selectedColumnCount; },
-    get hasMultipleSelectedCells() { return hasMultipleSelectedCells; },
+    get selectedRowCount() {
+      return selectedRowCount;
+    },
+    get selectedColumnCount() {
+      return selectedColumnCount;
+    },
+    get hasMultipleSelectedCells() {
+      return hasMultipleSelectedCells;
+    },
     isSelected,
     rowSelected,
     colSelected,

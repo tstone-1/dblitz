@@ -42,7 +42,7 @@ export interface RunnableRange {
 }
 
 export const editorEngine = Facet.define<() => SqlSchema["engine"], () => SqlSchema["engine"]>({
-  combine: getters => getters[0] ?? (() => "sqlite"),
+  combine: (getters) => getters[0] ?? (() => "sqlite"),
 });
 
 /** The text Execute runs and where it is: the main selection when it is not
@@ -51,7 +51,12 @@ export const editorEngine = Facet.define<() => SqlSchema["engine"], () => SqlSch
 export function runnableRange(state: EditorState): RunnableRange {
   const sel = state.selection.main;
   if (!sel.empty) {
-    return { text: state.sliceDoc(sel.from, sel.to), from: sel.from, to: sel.to, kind: "selection" };
+    return {
+      text: state.sliceDoc(sel.from, sel.to),
+      from: sel.from,
+      to: sel.to,
+      kind: "selection",
+    };
   }
   const doc = state.doc.toString();
   const stmt = statementAtCursor(doc, sel.head, state.facet(editorEngine)());
@@ -228,14 +233,15 @@ export function diagnosticFor(
   const missing = missingName(check.error);
   const token = text.slice(range.from, range.to);
   const name = /^["\x60[]/.test(token) ? unquoteIdent(token) : missing?.name;
-  const actions: Action[] = missing && name
-    ? suggestNames(name, candidatesFor(missing.kind, schema, text)).map((name) => ({
-        name: `Replace with ${name}`,
-        apply(view: EditorView, from: number, to: number) {
-          view.dispatch({ changes: { from, to, insert: quoteIdent(name) } });
-        },
-      }))
-    : [];
+  const actions: Action[] =
+    missing && name
+      ? suggestNames(name, candidatesFor(missing.kind, schema, text)).map((name) => ({
+          name: `Replace with ${name}`,
+          apply(view: EditorView, from: number, to: number) {
+            view.dispatch({ changes: { from, to, insert: quoteIdent(name) } });
+          },
+        }))
+      : [];
   return {
     from: base + range.from,
     to: base + range.to,

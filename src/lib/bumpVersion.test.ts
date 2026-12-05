@@ -21,7 +21,8 @@ const TARGET = "99.1.0";
  */
 function withPendingSection(changelog: string): string {
   const previous = /^## \[[^\]]+\] - Unreleased$/m;
-  if (previous.test(changelog)) return changelog.replace(previous, "$&\n\n- Synthetic release note.");
+  if (previous.test(changelog))
+    return changelog.replace(previous, "$&\n\n- Synthetic release note.");
   const at = changelog.search(/^## \[/m);
   expect(at).toBeGreaterThan(0);
   const section = "## [99.0.0] - Unreleased\n\n### Added\n- A note.\n\n";
@@ -77,7 +78,9 @@ describe("bumpVersionFiles on the repository's own files", () => {
     const files = repoFiles();
     const old = repoVersion();
     const bumped = bumpVersionFiles(files, TARGET, { releaseDate: "2026-11-03" });
-    expect(changedLines(files.packageJson, bumped.packageJson)).toEqual([`  "version": "${TARGET}",`]);
+    expect(changedLines(files.packageJson, bumped.packageJson)).toEqual([
+      `  "version": "${TARGET}",`,
+    ]);
     expect(changedLines(files.packageLock, bumped.packageLock)).toEqual([
       `  "version": "${TARGET}",`,
       `      "version": "${TARGET}",`,
@@ -85,7 +88,9 @@ describe("bumpVersionFiles on the repository's own files", () => {
     expect(changedLines(files.cargoToml, bumped.cargoToml)).toEqual([`version = "${TARGET}"`]);
     expect(changedLines(files.cargoLock, bumped.cargoLock)).toEqual([`version = "${TARGET}"`]);
     expect(changedLines(files.tauriConf, bumped.tauriConf)).toHaveLength(1);
-    expect(changedLines(files.changelog, bumped.changelog)).toEqual([`## [${TARGET}] - 2026-11-03`]);
+    expect(changedLines(files.changelog, bumped.changelog)).toEqual([
+      `## [${TARGET}] - 2026-11-03`,
+    ]);
     expect(old).not.toBe(TARGET);
   });
 });
@@ -97,7 +102,8 @@ describe("bumpVersionFiles edge cases", () => {
     packageLock:
       '{\n  "name": "dblitz",\n  "version": "1.2.3",\n  "packages": {\n    "": {\n      "name": "dblitz",\n' +
       '      "version": "1.2.3"\n    },\n    "node_modules/x": {\n      "version": "1.2.3"\n    }\n  }\n}\n',
-    cargoToml: '[package]\nname = "dblitz"\nversion = "1.2.3"\n\n[dependencies]\nx = { version = "1.2.3" }\n',
+    cargoToml:
+      '[package]\nname = "dblitz"\nversion = "1.2.3"\n\n[dependencies]\nx = { version = "1.2.3" }\n',
     cargoLock:
       '[[package]]\nname = "x"\nversion = "1.2.3"\n\n[[package]]\nname = "dblitz"\nversion = "1.2.3"\n' +
       'dependencies = [\n "x",\n]\n',
@@ -116,7 +122,10 @@ describe("bumpVersionFiles edge cases", () => {
   it("refuses an edit that would land on a dependency instead of the root entry", () => {
     const files = base("");
     // packages[""] without a version: the first "version" after it is x's.
-    files.packageLock = files.packageLock.replace('"name": "dblitz",\n      "version": "1.2.3"', '"name": "dblitz"');
+    files.packageLock = files.packageLock.replace(
+      '"name": "dblitz",\n      "version": "1.2.3"',
+      '"name": "dblitz"',
+    );
     expect(() => bumpVersionFiles(files, "26.11.0")).toThrow(/changed more than the version/);
   });
 
@@ -131,22 +140,34 @@ describe("bumpVersionFiles edge cases", () => {
   });
 
   it("preserves dated releases and requires notes before dating a pending release", () => {
-    const files = base("## [26.1.4] - Unreleased\n\n### Fixed\n\n## [26.1.3] - 2026-01-01\n- Previously published\n");
-    expect(() => bumpVersionFiles(files, "26.1.3", { releaseDate: "2026-01-02" })).toThrow(/already dates/);
-    expect(bumpVersionFiles(files, "26.1.3", { releaseDate: "2026-01-01" }).changelog).toBe(files.changelog);
-    expect(() => bumpVersionFiles(files, "26.1.4", { releaseDate: "2026-01-02" })).toThrow(/no release notes/);
+    const files = base(
+      "## [26.1.4] - Unreleased\n\n### Fixed\n\n## [26.1.3] - 2026-01-01\n- Previously published\n",
+    );
+    expect(() => bumpVersionFiles(files, "26.1.3", { releaseDate: "2026-01-02" })).toThrow(
+      /already dates/,
+    );
+    expect(bumpVersionFiles(files, "26.1.3", { releaseDate: "2026-01-01" }).changelog).toBe(
+      files.changelog,
+    );
+    expect(() => bumpVersionFiles(files, "26.1.4", { releaseDate: "2026-01-02" })).toThrow(
+      /no release notes/,
+    );
   });
 
   it("renames a pending Unreleased section to the new version", () => {
     const log = "# Changelog\n\n## [1.2.4] - Unreleased\n- new\n\n## [1.2.3] - 2026-01-01\n";
-    expect(bumpVersionFiles(base(log), "26.11.0").changelog).toContain("## [26.11.0] - Unreleased\n- new");
+    expect(bumpVersionFiles(base(log), "26.11.0").changelog).toContain(
+      "## [26.11.0] - Unreleased\n- new",
+    );
   });
 
   it("refuses two Unreleased sections, a non-CalVer version and a malformed date", () => {
     const two = "## [1.2.4] - Unreleased\n\n## [1.2.5] - Unreleased\n";
     expect(() => bumpVersionFiles(base(two), "26.11.0")).toThrow(/2 "Unreleased" headings/);
     expect(() => bumpVersionFiles(base(""), "v26.11.0")).toThrow(/not CalVer/);
-    expect(() => bumpVersionFiles(base(""), "26.11.0", { releaseDate: "3.11.2026" })).toThrow(/YYYY-MM-DD/);
+    expect(() => bumpVersionFiles(base(""), "26.11.0", { releaseDate: "3.11.2026" })).toThrow(
+      /YYYY-MM-DD/,
+    );
   });
 });
 
@@ -177,7 +198,11 @@ describe("the bump CLI", () => {
     return dir;
   }
   const node = (dir: string, ...args: string[]) =>
-    spawnSync(process.execPath, args.map((a, i) => (i === 0 ? join(dir, a) : a)), { encoding: "utf8" });
+    spawnSync(
+      process.execPath,
+      args.map((a, i) => (i === 0 ? join(dir, a) : a)),
+      { encoding: "utf8" },
+    );
 
   it("writes every file and leaves a tree the preflight CLI accepts", () => {
     const dir = copyTree();

@@ -25,12 +25,14 @@ describe("NSIS publisher", () => {
   });
 
   it("reads every config file, all of them JSON", () => {
-    expect(files).toEqual(expect.arrayContaining([
-      "tauri.conf.json",
-      "tauri.macos.conf.json",
-      "tauri.signing.conf.json",
-      "tauri.windows.conf.json",
-    ]));
+    expect(files).toEqual(
+      expect.arrayContaining([
+        "tauri.conf.json",
+        "tauri.macos.conf.json",
+        "tauri.signing.conf.json",
+        "tauri.windows.conf.json",
+      ]),
+    );
     // A JSON5 or TOML config would not be parsed below.
     expect(files.filter((name) => !name.endsWith(".json"))).toEqual([]);
   });

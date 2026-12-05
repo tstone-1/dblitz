@@ -22,7 +22,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Mount an editor with the production extension list and return a probe.
  *  `check` stands in for the backend's validate_sql. */
-function mountEditor(doc = "SELECT 1", check: (sql: string) => Promise<SqlCheck | null> = async () => null) {
+function mountEditor(
+  doc = "SELECT 1",
+  check: (sql: string) => Promise<SqlCheck | null> = async () => null,
+) {
   const executed: number[] = [];
   const checked: string[] = [];
   const reports: CheckReport[] = [];
@@ -57,7 +60,8 @@ function mountEditor(doc = "SELECT 1", check: (sql: string) => Promise<SqlCheck 
     checked,
     reports,
     runnables,
-    highlighted: () => [...parent.querySelectorAll(".cm-activeStatement")].map((e) => e.textContent).join(""),
+    highlighted: () =>
+      [...parent.querySelectorAll(".cm-activeStatement")].map((e) => e.textContent).join(""),
     diagnostics: () => {
       const out: Diagnostic[] = [];
       forEachDiagnostic(view.state, (d) => out.push(d));
@@ -147,7 +151,11 @@ describe("editor comforts", () => {
       ed.view.dispatch({ selection: { anchor: pos } });
       const handled = ed.view.state
         .facet(EditorView.inputHandler)
-        .some((h) => h(ed.view, pos, pos, "(", () => ed.view.state.update({ changes: { from: pos, insert: "(" } })));
+        .some((h) =>
+          h(ed.view, pos, pos, "(", () =>
+            ed.view.state.update({ changes: { from: pos, insert: "(" } }),
+          ),
+        );
       expect(handled).toBe(true);
       expect(ed.text()).toBe("SELECT count()");
     } finally {
@@ -225,7 +233,10 @@ describe("statement at the cursor", () => {
     const ed = mountEditor("SELECT 1;\nSELECT name FROM users;\n");
     try {
       ed.view.dispatch({ selection: EditorSelection.cursor(15) });
-      expect(ed.runnables.at(-1)).toMatchObject({ text: "SELECT name FROM users", kind: "statement" });
+      expect(ed.runnables.at(-1)).toMatchObject({
+        text: "SELECT name FROM users",
+        kind: "statement",
+      });
       expect(ed.highlighted()).toBe("SELECT name FROM users");
       for (let i = 0; i < 50 && !ed.checked.includes("SELECT name FROM users"); i++) await wait(10);
       expect(ed.checked).toContain("SELECT name FROM users");

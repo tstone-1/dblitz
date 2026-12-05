@@ -21,15 +21,23 @@ function parseTsv(text: string): string[][] {
     const ch = text[i];
     if (inQuotes) {
       if (ch === '"') {
-        if (text[i + 1] === '"') { field += '"'; i++; }
-        else inQuotes = false;
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else inQuotes = false;
       } else field += ch;
       continue;
     }
     if (ch === '"' && field === "") inQuotes = true;
-    else if (ch === "\t") { row.push(field); field = ""; }
-    else if (ch === "\r" && text[i + 1] === "\n") {
-      row.push(field); field = ""; rows.push(row); row = []; i++;
+    else if (ch === "\t") {
+      row.push(field);
+      field = "";
+    } else if (ch === "\r" && text[i + 1] === "\n") {
+      row.push(field);
+      field = "";
+      rows.push(row);
+      row = [];
+      i++;
     } else field += ch;
   }
   row.push(field);
@@ -96,9 +104,16 @@ describe("serializeClipboardTable", () => {
 it("finishes an in-flight clipboard write before publishing the newest copy", async () => {
   const done = Promise.withResolvers<void>();
   const writes: string[] = [];
-  const first = beginClipboardCopy()(async () => { await done.promise; writes.push("first"); });
-  const second = beginClipboardCopy()(async () => { writes.push("second"); });
-  const third = beginClipboardCopy()(async () => { writes.push("third"); });
+  const first = beginClipboardCopy()(async () => {
+    await done.promise;
+    writes.push("first");
+  });
+  const second = beginClipboardCopy()(async () => {
+    writes.push("second");
+  });
+  const third = beginClipboardCopy()(async () => {
+    writes.push("third");
+  });
   done.resolve();
   expect(await Promise.all([first, second, third])).toEqual([false, false, true]);
   expect(writes).toEqual(["first", "third"]);

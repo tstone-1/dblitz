@@ -9,13 +9,21 @@ describe("createDbGenerationReset", () => {
     let resets = 0;
     const check = createDbGenerationReset({
       getGeneration: () => generation,
-      onReset: () => { resets++; },
+      onReset: () => {
+        resets++;
+      },
     });
     return {
       check,
-      open: () => { generation++; },
-      setGeneration: (g: number) => { generation = g; },
-      get resets() { return resets; },
+      open: () => {
+        generation++;
+      },
+      setGeneration: (g: number) => {
+        generation = g;
+      },
+      get resets() {
+        return resets;
+      },
     };
   }
 
@@ -89,7 +97,9 @@ describe("createDbGenerationReset", () => {
     const checks = resets.map((_, i) =>
       createDbGenerationReset({
         getGeneration: () => generation,
-        onReset: () => { resets[i]++; },
+        onReset: () => {
+          resets[i]++;
+        },
       }),
     );
 

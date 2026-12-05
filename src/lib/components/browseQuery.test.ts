@@ -49,7 +49,14 @@ function harness(options: HarnessOptions = {}) {
   const errors: string[] = [];
   const configs: Record<string, ViewConfig> = options.configs ?? {};
   const cachedColumns = options.cachedColumns ?? { items: ["id", "name"] };
-  const queries: Array<{ table: string; offset: number; sortColumn: string | null; sortAsc: boolean; globalFilter: string; filters: ColumnFilter[] }> = [];
+  const queries: Array<{
+    table: string;
+    offset: number;
+    sortColumn: string | null;
+    sortAsc: boolean;
+    globalFilter: string;
+    filters: ColumnFilter[];
+  }> = [];
   let autoFitCalls = 0;
   // Rows cached when each auto-fit ran: an auto-fit over zero rows measures
   // only the headers.
@@ -59,20 +66,38 @@ function harness(options: HarnessOptions = {}) {
     chunkSize: 2,
     filterDebounceMs: 500,
     getSelectedTable: () => state.selectedTable,
-    setSelectedTable: (value) => { state.selectedTable = value; },
+    setSelectedTable: (value) => {
+      state.selectedTable = value;
+    },
     getColumns: () => state.columns,
-    setColumns: (value) => { state.columns = value; },
-    setTotalRows: (value) => { state.totalRows = value; },
+    setColumns: (value) => {
+      state.columns = value;
+    },
+    setTotalRows: (value) => {
+      state.totalRows = value;
+    },
     getGlobalFilter: () => state.globalFilter,
-    setGlobalFilter: (value) => { state.globalFilter = value; },
+    setGlobalFilter: (value) => {
+      state.globalFilter = value;
+    },
     getColumnFilters: () => state.columnFilters,
-    setColumnFilters: (value) => { state.columnFilters = value; },
+    setColumnFilters: (value) => {
+      state.columnFilters = value;
+    },
     getSortColumn: () => state.sortColumn,
-    setSortColumn: (value) => { state.sortColumn = value; },
+    setSortColumn: (value) => {
+      state.sortColumn = value;
+    },
     getSortAsc: () => state.sortAsc,
-    setSortAsc: (value) => { state.sortAsc = value; },
-    setLoading: (value) => { state.loading = value; },
-    setCountState: (value) => { state.countState = value; },
+    setSortAsc: (value) => {
+      state.sortAsc = value;
+    },
+    setLoading: (value) => {
+      state.loading = value;
+    },
+    setCountState: (value) => {
+      state.countState = value;
+    },
     setError: (message) => errors.push(message),
     getVisibleColumns: () => state.columns,
     getColumnIndex: (col) => state.columns.indexOf(col),
@@ -98,7 +123,10 @@ function harness(options: HarnessOptions = {}) {
         });
         return Promise.resolve<QueryResult>({
           columns: ["id", "name"],
-          rows: [["1", "a"], ["2", "b"]],
+          rows: [
+            ["1", "a"],
+            ["2", "b"],
+          ],
           total_rows: 2,
           offset: args.offset,
         });
@@ -140,10 +168,15 @@ describe("createBrowseQuery.selectTable", () => {
         getSelectedTable: () => h.state.selectedTable,
         getColumns: () => h.state.columns,
         getColumnFilters: () => h.state.columnFilters,
-        setColumnFilters: value => { h.state.columnFilters = value; },
+        setColumnFilters: (value) => {
+          h.state.columnFilters = value;
+        },
         getGlobalFilter: () => h.state.globalFilter,
-        setGlobalFilter: value => { h.state.globalFilter = value; },
-        getConfig: () => config, updateConfig: () => config,
+        setGlobalFilter: (value) => {
+          h.state.globalFilter = value;
+        },
+        getConfig: () => config,
+        updateConfig: () => config,
         triggerReload: h.query.debouncedReload,
       });
       pins.handleResetClick({ shiftKey: false } as MouseEvent);
@@ -151,7 +184,9 @@ describe("createBrowseQuery.selectTable", () => {
       h.query.debouncedReload();
       await vi.advanceTimersByTimeAsync(600);
       expect(h.queries.at(-1)).toMatchObject({ globalFilter: "after reset", filters: [] });
-    } finally { vi.useRealTimers(); }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("ignores a schema retry that finishes after another selection", async () => {
@@ -161,7 +196,7 @@ describe("createBrowseQuery.selectTable", () => {
     await h.query.selectTable("other");
     retry.resolve(["name"]);
     await slow;
-    expect(h.queries.map(query => query.table)).toEqual(["other"]);
+    expect(h.queries.map((query) => query.table)).toEqual(["other"]);
   });
 
   it.each([true, false])("hydrates sort and pinned filters (cached schema: %s)", async (cached) => {
@@ -189,7 +224,10 @@ describe("createBrowseQuery.selectTable", () => {
     expect(h.state.loading).toBe(false);
     expect(h.queries).toHaveLength(1);
     expect(h.queries[0]).toMatchObject({
-      table: "items", offset: 0, sortColumn: "name", sortAsc: false,
+      table: "items",
+      offset: 0,
+      sortColumn: "name",
+      sortAsc: false,
       filters: [{ column: "name", value: "a", is_regex: false }],
     });
   });
@@ -209,7 +247,9 @@ describe("createBrowseQuery.selectTable", () => {
     // table A (slow first load), then B, and A's resumed tail used to measure
     // B's grid and persist those widths into B's config.
     let resolveFirst!: (value: QueryResult) => void;
-    const first = new Promise<QueryResult>((resolve) => { resolveFirst = resolve; });
+    const first = new Promise<QueryResult>((resolve) => {
+      resolveFirst = resolve;
+    });
     let call = 0;
     const h = harness({
       cachedColumns: { a: ["id"], b: ["id"] },
@@ -217,7 +257,10 @@ describe("createBrowseQuery.selectTable", () => {
         call++;
         if (call === 1) return first;
         return Promise.resolve<QueryResult>({
-          columns: ["id"], rows: [["1"]], total_rows: 1, offset: args.offset,
+          columns: ["id"],
+          rows: [["1"]],
+          total_rows: 1,
+          offset: args.offset,
         });
       },
     });
@@ -239,13 +282,25 @@ describe("createBrowseQuery.selectTable", () => {
     // call's chunk was still in flight, saving header-only widths.
     let resolveFirst!: (value: QueryResult) => void;
     let resolveSecond!: (value: QueryResult) => void;
-    const first = new Promise<QueryResult>((resolve) => { resolveFirst = resolve; });
-    const second = new Promise<QueryResult>((resolve) => { resolveSecond = resolve; });
+    const first = new Promise<QueryResult>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const second = new Promise<QueryResult>((resolve) => {
+      resolveSecond = resolve;
+    });
     let call = 0;
     const h = harness({
       queryTable: () => (++call === 1 ? first : second),
     });
-    const rows = { columns: ["id", "name"], rows: [["1", "a"], ["2", "b"]], total_rows: 2, offset: 0 };
+    const rows = {
+      columns: ["id", "name"],
+      rows: [
+        ["1", "a"],
+        ["2", "b"],
+      ],
+      total_rows: 2,
+      offset: 0,
+    };
 
     const firstSelect = h.query.selectTable("items");
     await flush(); // the first call is awaiting its first chunk
@@ -263,9 +318,17 @@ describe("createBrowseQuery.selectTable", () => {
 
 describe("createBrowseQuery.reloadData", () => {
   it("keeps a failed count provisional until retry supplies the true total", async () => {
-    const countRows = vi.fn().mockRejectedValueOnce(new Error("count failed")).mockResolvedValue(87);
+    const countRows = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("count failed"))
+      .mockResolvedValue(87);
     const h = harness({
-      queryTable: async () => ({ columns: ["id"], rows: [["1"], ["2"]], total_rows: null, offset: 0 }),
+      queryTable: async () => ({
+        columns: ["id"],
+        rows: [["1"], ["2"]],
+        total_rows: null,
+        offset: 0,
+      }),
       countRows,
     });
     h.state.selectedTable = "items";
@@ -327,14 +390,19 @@ describe("createBrowseQuery.reloadData", () => {
     // Every post-await consumer re-checks ownership: rows, the row count, the
     // error and `loading` all belong to the newest reload only.
     let resolveFirst!: (value: QueryResult) => void;
-    const first = new Promise<QueryResult>((resolve) => { resolveFirst = resolve; });
+    const first = new Promise<QueryResult>((resolve) => {
+      resolveFirst = resolve;
+    });
     let call = 0;
     const h = harness({
       queryTable: (args) => {
         call++;
         if (call === 1) return first;
         return Promise.resolve<QueryResult>({
-          columns: ["id", "name"], rows: [["9", "z"]], total_rows: 1, offset: args.offset,
+          columns: ["id", "name"],
+          rows: [["9", "z"]],
+          total_rows: 1,
+          offset: args.offset,
         });
       },
     });
@@ -347,7 +415,15 @@ describe("createBrowseQuery.reloadData", () => {
     await newer;
     expect(h.state.totalRows).toBe(1);
 
-    resolveFirst({ columns: ["id", "name"], rows: [["1", "a"], ["2", "b"]], total_rows: 999, offset: 0 });
+    resolveFirst({
+      columns: ["id", "name"],
+      rows: [
+        ["1", "a"],
+        ["2", "b"],
+      ],
+      total_rows: 999,
+      offset: 0,
+    });
     await stale;
 
     expect(h.state.totalRows).toBe(1);
@@ -358,13 +434,18 @@ describe("createBrowseQuery.reloadData", () => {
     // count_rows is fired without awaiting, so its answer can arrive after the
     // user has changed the filter. It must not overwrite the new count.
     let resolveCount!: (value: number) => void;
-    const pendingCount = new Promise<number>((resolve) => { resolveCount = resolve; });
+    const pendingCount = new Promise<number>((resolve) => {
+      resolveCount = resolve;
+    });
     let countCall = 0;
     const h = harness({
       queryTable: (args) =>
         Promise.resolve<QueryResult>({
           columns: ["id", "name"],
-          rows: [["1", "a"], ["2", "b"]],
+          rows: [
+            ["1", "a"],
+            ["2", "b"],
+          ],
           total_rows: null, // deferred count
           offset: args.offset,
         }),
@@ -392,10 +473,18 @@ describe("createBrowseQuery.reloadData", () => {
       queryTable: (args) => {
         calls++;
         if (calls === 1) {
-          return Promise.reject(new Error('querying table "items": Query cancelled by a newer request'));
+          return Promise.reject(
+            new Error('querying table "items": Query cancelled by a newer request'),
+          );
         }
         return Promise.resolve<QueryResult>({
-          columns: ["id", "name"], rows: [["1", "a"], ["2", "b"]], total_rows: 2, offset: args.offset,
+          columns: ["id", "name"],
+          rows: [
+            ["1", "a"],
+            ["2", "b"],
+          ],
+          total_rows: 2,
+          offset: args.offset,
         });
       },
     });
@@ -416,7 +505,13 @@ describe("createBrowseQuery.reloadData", () => {
     const h = harness({
       queryTable: (args) =>
         Promise.resolve<QueryResult>({
-          columns: ["id", "name"], rows: [["1", "a"], ["2", "b"]], total_rows: null, offset: args.offset,
+          columns: ["id", "name"],
+          rows: [
+            ["1", "a"],
+            ["2", "b"],
+          ],
+          total_rows: null,
+          offset: args.offset,
         }),
       countRows: () => {
         countCalls++;
@@ -441,14 +536,19 @@ describe("createBrowseQuery.reloadData", () => {
     // Browse's own cancel comes from a newer reload, which owns the view now:
     // re-running the old query would be a round trip for nobody.
     let rejectFirst!: (reason: unknown) => void;
-    const first = new Promise<QueryResult>((_, reject) => { rejectFirst = reject; });
+    const first = new Promise<QueryResult>((_, reject) => {
+      rejectFirst = reject;
+    });
     let calls = 0;
     const h = harness({
       queryTable: (args) => {
         calls++;
         if (calls === 1) return first;
         return Promise.resolve<QueryResult>({
-          columns: ["id", "name"], rows: [["9", "z"]], total_rows: 1, offset: args.offset,
+          columns: ["id", "name"],
+          rows: [["9", "z"]],
+          total_rows: 1,
+          offset: args.offset,
         });
       },
     });
@@ -509,8 +609,10 @@ describe("createBrowseQuery.debouncedReload", () => {
       h.state.globalFilter = "10";
       h.query.debouncedReload();
       await vi.advanceTimersByTimeAsync(500);
-      expect(h.queries.map(q => [q.globalFilter, q.sortColumn])).toEqual([
-        ["10", null], ["100", "id"], ["10", "id"],
+      expect(h.queries.map((q) => [q.globalFilter, q.sortColumn])).toEqual([
+        ["10", null],
+        ["100", "id"],
+        ["10", "id"],
       ]);
     } finally {
       vi.useRealTimers();
@@ -669,9 +771,7 @@ describe("createBrowseQuery.handleSort", () => {
     h.query.handleSort("name");
     await flush();
 
-    expect(h.query.buildFilters()).toEqual([
-      { column: "id", value: ">10", is_regex: false },
-    ]);
+    expect(h.query.buildFilters()).toEqual([{ column: "id", value: ">10", is_regex: false }]);
   });
 });
 

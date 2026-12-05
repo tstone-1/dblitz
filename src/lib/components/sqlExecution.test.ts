@@ -42,9 +42,15 @@ function harness() {
     getSql: () => state.sql,
     getBlockReason: () => state.blockReason,
     isRunning: () => state.running,
-    setRunning: (running) => { state.running = running; },
-    setResult: (r) => { state.result = r; },
-    setExecutedSql: (s) => { state.executedSql = s; },
+    setRunning: (running) => {
+      state.running = running;
+    },
+    setResult: (r) => {
+      state.result = r;
+    },
+    setExecutedSql: (s) => {
+      state.executedSql = s;
+    },
     executeSql: (sql) => {
       calls.push(sql);
       return pending.promise;
@@ -60,7 +66,9 @@ function harness() {
     execute,
     settle: (value: SqlResult) => pending.resolve(value),
     fail: (reason: unknown) => pending.reject(reason),
-    arm: () => { pending = deferred<SqlResult>(); },
+    arm: () => {
+      pending = deferred<SqlResult>();
+    },
   };
 }
 

@@ -10,7 +10,8 @@ describe("svelte-check wrapper", () => {
   });
 
   it("fails a zero exit with no summary, which is how svelte-check reports a crash", () => {
-    const crash = "Error: svelte-check --tsgo requires TypeScript 7 to be installed\nsvelte-check failed\n";
+    const crash =
+      "Error: svelte-check --tsgo requires TypeScript 7 to be installed\nsvelte-check failed\n";
     expect(checkVerdict(0, crash)).toBe(1);
   });
 

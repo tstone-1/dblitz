@@ -12,14 +12,16 @@ export function createDragReorder(
   function onMouseDown(e: MouseEvent, col: string) {
     didReorder = false;
     if (e.button !== 0 || !getOnReorder()) return;
-    if ((e.target as HTMLElement).classList.contains('resize-handle')) return;
+    if ((e.target as HTMLElement).classList.contains("resize-handle")) return;
     const startX = e.clientX;
     const startY = e.clientY;
     let started = false;
 
     function columnAt(me: MouseEvent): string | null {
-      const header = document.elementFromPoint(me.clientX, me.clientY)?.closest<HTMLElement>('.col-header');
-      return header?.dataset.colidx ? getColumns()[Number(header.dataset.colidx)] ?? null : null;
+      const header = document
+        .elementFromPoint(me.clientX, me.clientY)
+        ?.closest<HTMLElement>(".col-header");
+      return header?.dataset.colidx ? (getColumns()[Number(header.dataset.colidx)] ?? null) : null;
     }
 
     function onMove(me: MouseEvent) {
@@ -34,8 +36,8 @@ export function createDragReorder(
     }
 
     function cleanup() {
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
       cleanupFn = null;
     }
 
@@ -50,8 +52,8 @@ export function createDragReorder(
       reorderOverCol = null;
     }
 
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
     cleanupFn = cleanup;
   }
 
@@ -68,8 +70,12 @@ export function createDragReorder(
   }
 
   return {
-    get reorderCol() { return reorderCol; },
-    get reorderOverCol() { return reorderOverCol; },
+    get reorderCol() {
+      return reorderCol;
+    },
+    get reorderOverCol() {
+      return reorderOverCol;
+    },
     onMouseDown,
     consumeReorder,
     destroy,

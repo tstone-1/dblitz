@@ -56,9 +56,7 @@ describe("jsdom environment", () => {
     // Environment fact asserted before the application: the drag hit test is
     // built on `document.elementFromPoint`, and if jsdom ever grows a real one
     // the stub below is silently replacing a working implementation.
-    expect(
-      Object.getOwnPropertyDescriptor(Document.prototype, "elementFromPoint"),
-    ).toBeUndefined();
+    expect(Object.getOwnPropertyDescriptor(Document.prototype, "elementFromPoint")).toBeUndefined();
   });
 });
 
@@ -181,7 +179,10 @@ describe("createDragReorder", () => {
 
   it("cancels a drop into the body after crossing a header", () => {
     const calls: string[] = [];
-    const drag = createDragReorder(() => COLUMNS, () => (_, to) => calls.push(to));
+    const drag = createDragReorder(
+      () => COLUMNS,
+      () => (_, to) => calls.push(to),
+    );
     drag.onMouseDown(mouse("mousedown", 100, 10, plainTarget()), "id");
     headerUnderCursor(2);
     document.dispatchEvent(mouse("mousemove", 140, 10));

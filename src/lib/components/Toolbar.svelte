@@ -10,9 +10,21 @@
     setOpenWithRegistration,
     type RecentFile,
   } from "#lib/ipc.ts";
-  import { appState, openDatabase, closeDatabase, setTheme, saveViewConfig } from "#lib/store.svelte.ts";
+  import {
+    appState,
+    openDatabase,
+    closeDatabase,
+    setTheme,
+    saveViewConfig,
+  } from "#lib/store.svelte.ts";
   import { update } from "#lib/updateState.svelte.ts";
-  import { fileName, parentDir, TINT_PRESETS, tintPillStyle, toolbarTintStyle } from "./toolbarUtils";
+  import {
+    fileName,
+    parentDir,
+    TINT_PRESETS,
+    tintPillStyle,
+    toolbarTintStyle,
+  } from "./toolbarUtils";
 
   function setTint(value: string | null) {
     appState.fileConfig.tint = value;
@@ -161,7 +173,7 @@
     if (!path) return;
     try {
       const publish = beginClipboardCopy();
-      if (!await publish(() => navigator.clipboard.writeText(path))) return;
+      if (!(await publish(() => navigator.clipboard.writeText(path)))) return;
     } catch (e) {
       appState.error = `Could not copy the path: ${String(e)}`;
       return;
@@ -189,7 +201,11 @@
 
 <div class="toolbar" style={toolbarStyle}>
   <div class="open-btn-group">
-    <button onclick={handleOpen} class="open-btn" title="Open a SQLite database, or a Parquet, CSV or JSON file">
+    <button
+      onclick={handleOpen}
+      class="open-btn"
+      title="Open a SQLite database, or a Parquet, CSV or JSON file"
+    >
       Open DB
     </button>
     <button
@@ -202,7 +218,7 @@
       aria-haspopup="menu"
     >
       <svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true">
-        <path d="M0 0 L5 6 L10 0 Z" fill="currentColor"/>
+        <path d="M0 0 L5 6 L10 0 Z" fill="currentColor" />
       </svg>
     </button>
     {#if showRecents}
@@ -223,15 +239,21 @@
                 {#if rf.label}
                   <span
                     class="recent-label-pill"
-                    style={rf.tint ? `background: ${rf.tint}; border-color: ${rf.tint}; color: white;` : ""}
-                  >{rf.label}</span>
+                    style={rf.tint
+                      ? `background: ${rf.tint}; border-color: ${rf.tint}; color: white;`
+                      : ""}
+                  >
+                    {rf.label}
+                  </span>
                 {/if}
               </div>
               <span class="recent-dir">{parentDir(rf.path)}</span>
             </button>
           {/each}
           <div class="recents-sep"></div>
-          <button class="recent-clear" role="menuitem" onclick={clearRecents}>Clear recent files</button>
+          <button class="recent-clear" role="menuitem" onclick={clearRecents}>
+            Clear recent files
+          </button>
         {/if}
       </div>
     {/if}
@@ -247,19 +269,41 @@
       class:copied={pathCopied}
       onclick={copyPath}
       title={`${appState.dbPath}\nClick to copy the path`}
-    >{pathCopied ? "Path copied to clipboard" : appState.dbPath}</button>
+    >
+      {pathCopied ? "Path copied to clipboard" : appState.dbPath}
+    </button>
   {:else}
     <span class="file-path"></span>
   {/if}
 
   {#if appState.dbPath}
-    <span class="table-count">{appState.tables.length} table{appState.tables.length !== 1 ? 's' : ''}</span>
+    <span class="table-count">
+      {appState.tables.length} table{appState.tables.length !== 1 ? "s" : ""}
+    </span>
   {/if}
 
   <div class="tabs">
-    <button class="tab" class:active={appState.activeTab === "structure"} onclick={() => (appState.activeTab = "structure")}>Structure</button>
-    <button class="tab" class:active={appState.activeTab === "browse"} onclick={() => (appState.activeTab = "browse")}>Browse Data</button>
-    <button class="tab" class:active={appState.activeTab === "sql"} onclick={() => (appState.activeTab = "sql")}>Execute SQL</button>
+    <button
+      class="tab"
+      class:active={appState.activeTab === "structure"}
+      onclick={() => (appState.activeTab = "structure")}
+    >
+      Structure
+    </button>
+    <button
+      class="tab"
+      class:active={appState.activeTab === "browse"}
+      onclick={() => (appState.activeTab = "browse")}
+    >
+      Browse Data
+    </button>
+    <button
+      class="tab"
+      class:active={appState.activeTab === "sql"}
+      onclick={() => (appState.activeTab = "sql")}
+    >
+      Execute SQL
+    </button>
   </div>
 
   {#if appState.dbPath}
@@ -273,16 +317,26 @@
   {/if}
 
   <div class="settings-wrapper">
-    <button class="settings-toggle" onclick={toggleSettings} title="Settings">
-      Settings
-    </button>
+    <button class="settings-toggle" onclick={toggleSettings} title="Settings"> Settings </button>
     {#if showSettings}
       <div class="settings-dropdown">
         <div class="settings-section">
           <div class="settings-label">Theme</div>
           <div class="theme-options">
-            <button class="theme-btn" class:active={appState.theme === 'light'} onclick={() => setTheme('light')}>Light</button>
-            <button class="theme-btn" class:active={appState.theme === 'dark'} onclick={() => setTheme('dark')}>Dark</button>
+            <button
+              class="theme-btn"
+              class:active={appState.theme === "light"}
+              onclick={() => setTheme("light")}
+            >
+              Light
+            </button>
+            <button
+              class="theme-btn"
+              class:active={appState.theme === "dark"}
+              onclick={() => setTheme("dark")}
+            >
+              Dark
+            </button>
           </div>
         </div>
 
@@ -293,18 +347,19 @@
           </div>
           <div class="export-dir-actions">
             <button class="export-dir-btn" onclick={chooseExportDir}>Choose…</button>
-            <button
-              class="export-dir-btn"
-              onclick={resetExportDir}
-              disabled={!exportDir}
-            >Reset</button>
+            <button class="export-dir-btn" onclick={resetExportDir} disabled={!exportDir}>
+              Reset
+            </button>
           </div>
         </div>
 
         {#if openWith !== null}
           <div class="settings-section">
             <div class="settings-label">CSV and JSON Files</div>
-            <label class="update-startup-toggle" title="Adds dblitz to Explorer's 'Open with' menu for .csv, .tsv, .json, .jsonl and .ndjson files. Your default app for them stays the default.">
+            <label
+              class="update-startup-toggle"
+              title="Adds dblitz to Explorer's 'Open with' menu for .csv, .tsv, .json, .jsonl and .ndjson files. Your default app for them stays the default."
+            >
               <input
                 type="checkbox"
                 checked={openWith}
@@ -326,8 +381,7 @@
             <input
               type="checkbox"
               checked={update.checkAtStartup}
-              onchange={(e) =>
-                void update.setCheckAtStartup(e.currentTarget.checked)}
+              onchange={(e) => void update.setCheckAtStartup(e.currentTarget.checked)}
             />
             Check at startup
           </label>
@@ -335,7 +389,9 @@
             class="export-dir-btn update-check-btn"
             disabled={update.busy}
             onclick={() => void update.check("manual")}
-          >{update.busy ? "Checking…" : "Check for updates"}</button>
+          >
+            {update.busy ? "Checking…" : "Check for updates"}
+          </button>
           {#if update.phase.kind === "upToDate"}
             <div class="update-result">dblitz is up to date.</div>
           {:else if update.phase.kind === "error"}
@@ -402,7 +458,9 @@
     padding: 5px 14px;
     border-radius: 4px 0 0 4px;
   }
-  .open-btn:hover { background: var(--accent-hover); }
+  .open-btn:hover {
+    background: var(--accent-hover);
+  }
 
   .open-chevron {
     background: var(--accent);
@@ -417,7 +475,9 @@
     cursor: pointer;
   }
   .open-chevron:hover,
-  .open-chevron.active { background: var(--accent-hover); }
+  .open-chevron.active {
+    background: var(--accent-hover);
+  }
 
   .recents-dropdown {
     position: absolute;
@@ -430,7 +490,7 @@
     border-radius: 6px;
     padding: 4px;
     z-index: 100;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
     display: flex;
     flex-direction: column;
   }
@@ -458,7 +518,9 @@
     color: var(--text-primary);
     overflow: hidden;
   }
-  .recent-item:hover { background: var(--bg-hover); }
+  .recent-item:hover {
+    background: var(--bg-hover);
+  }
 
   .recent-item-row {
     display: flex;
@@ -516,7 +578,10 @@
     color: var(--text-muted);
     font-size: 11px;
   }
-  .recent-clear:hover { background: var(--bg-hover); color: var(--error); }
+  .recent-clear:hover {
+    background: var(--bg-hover);
+    color: var(--error);
+  }
 
   .file-path {
     color: var(--text-secondary);
@@ -538,13 +603,29 @@
     cursor: copy;
     transition: none;
   }
-  button.file-path:hover { color: var(--text-primary); background: transparent; }
-  button.file-path:active { background: transparent; color: var(--text-primary); }
-  button.file-path.copied { color: var(--accent); }
+  button.file-path:hover {
+    color: var(--text-primary);
+    background: transparent;
+  }
+  button.file-path:active {
+    background: transparent;
+    color: var(--text-primary);
+  }
+  button.file-path.copied {
+    color: var(--accent);
+  }
 
-  .table-count { color: var(--text-muted); font-size: 11px; }
+  .table-count {
+    color: var(--text-muted);
+    font-size: 11px;
+  }
 
-  .tabs { display: flex; gap: 2px; margin-left: auto; margin-bottom: -7px; }
+  .tabs {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+    margin-bottom: -7px;
+  }
 
   .tab {
     padding: 5px 16px;
@@ -555,11 +636,27 @@
     color: var(--text-secondary);
     font-weight: 500;
   }
-  .tab:hover { background: var(--bg-hover); color: var(--text-primary); }
-  .tab.active { background: var(--bg-primary); color: var(--tab-active); border-color: var(--border-color); border-bottom-color: var(--bg-primary); }
+  .tab:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+  .tab.active {
+    background: var(--bg-primary);
+    color: var(--tab-active);
+    border-color: var(--border-color);
+    border-bottom-color: var(--bg-primary);
+  }
 
-  .loading { color: var(--warning); font-size: 11px; animation: pulse 1s infinite; }
-  @keyframes pulse { 50% { opacity: 0.5; } }
+  .loading {
+    color: var(--warning);
+    font-size: 11px;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
 
   .unload-btn {
     font-size: 12px;
@@ -593,7 +690,7 @@
     min-width: 220px;
     max-width: 340px;
     z-index: 100;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   }
 
   .settings-section + .settings-section {

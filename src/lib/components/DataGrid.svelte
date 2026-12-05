@@ -4,7 +4,11 @@
   import { createDragReorder } from "./dragReorder.svelte";
   import { buildSelectionData, type SelectionData } from "./selectionData";
   import type { RowCountState } from "./browseQuery.svelte";
-  import { beginClipboardCopy, serializeClipboardTable, writeClipboardTable } from "./clipboardTable";
+  import {
+    beginClipboardCopy,
+    serializeClipboardTable,
+    writeClipboardTable,
+  } from "./clipboardTable";
   import { buildSelectionStats, DEFAULT_MAX_STATS_ROWS } from "./selectionStats";
   import {
     buildGridTemplate,
@@ -154,11 +158,13 @@
   let stickyHeight = $state(0);
 
   let rowCount = $derived(mode.kind === "virtual" ? mode.totalRows : mode.rows.length);
-  let scrollGeometry = $derived(virtualScrollGeometry({
-    rowCount,
-    rowHeight: ROW_HEIGHT,
-    maxSpacerHeight: MAX_SCROLL_SPACER_HEIGHT,
-  }));
+  let scrollGeometry = $derived(
+    virtualScrollGeometry({
+      rowCount,
+      rowHeight: ROW_HEIGHT,
+      maxSpacerHeight: MAX_SCROLL_SPACER_HEIGHT,
+    }),
+  );
 
   function getRowData(index: number): (string | null)[] | null {
     if (mode.kind === "virtual") return mode.getRow(index);
@@ -224,7 +230,7 @@
 
   function syncGridTplToDOM() {
     if (gridContainer) {
-      gridContainer.style.setProperty('--grid-tpl', buildGridTemplate(columns, columnWidths));
+      gridContainer.style.setProperty("--grid-tpl", buildGridTemplate(columns, columnWidths));
     }
   }
 
@@ -240,13 +246,16 @@
     resizeStartX = e.clientX;
     const header = (e.target as HTMLElement).parentElement;
     resizeStartW = header ? header.getBoundingClientRect().width : 150;
-    document.addEventListener('mousemove', onResizeMove);
-    document.addEventListener('mouseup', onResizeEnd);
+    document.addEventListener("mousemove", onResizeMove);
+    document.addEventListener("mouseup", onResizeEnd);
   }
 
   function onResizeMove(e: MouseEvent) {
     if (!resizeCol) return;
-    columnWidths = { ...columnWidths, [resizeCol]: Math.max(50, resizeStartW + (e.clientX - resizeStartX)) };
+    columnWidths = {
+      ...columnWidths,
+      [resizeCol]: Math.max(50, resizeStartW + (e.clientX - resizeStartX)),
+    };
     syncGridTplToDOM();
   }
 
@@ -258,8 +267,8 @@
       if (w) columnOps?.onResizeColumn?.(resizeCol, Math.round(w));
     }
     resizeCol = null;
-    document.removeEventListener('mousemove', onResizeMove);
-    document.removeEventListener('mouseup', onResizeEnd);
+    document.removeEventListener("mousemove", onResizeMove);
+    document.removeEventListener("mouseup", onResizeEnd);
   }
 
   // Selection (extracted to cellSelection.ts)
@@ -327,7 +336,10 @@
   });
 
   const statFormat = new Intl.NumberFormat(undefined, { maximumSignificantDigits: 15 });
-  const smallStatFormat = new Intl.NumberFormat(undefined, { notation: "scientific", maximumSignificantDigits: 15 });
+  const smallStatFormat = new Intl.NumberFormat(undefined, {
+    notation: "scientific",
+    maximumSignificantDigits: 15,
+  });
 
   function fmtNum(n: number): string {
     if (Number.isInteger(n)) return n.toLocaleString();
@@ -345,7 +357,9 @@
     if (pos) ctxMenu = pos;
   }
 
-  function closeContextMenu() { ctxMenu = null; }
+  function closeContextMenu() {
+    ctxMenu = null;
+  }
 
   const MAX_COPY_ROWS = 100_000;
 
@@ -376,13 +390,17 @@
       // Serialization is delegated because it is not a join: a cell holding a
       // tab or a newline used to become extra spreadsheet columns or rows while
       // the copy reported success. See clipboardTable.ts.
-      const copied = await publish(() => writeClipboardTable(
-        serializeClipboardTable(withHeaders ? data.headers : null, data.rows),
-        navigator.clipboard,
-      ));
+      const copied = await publish(() =>
+        writeClipboardTable(
+          serializeClipboardTable(withHeaders ? data.headers : null, data.rows),
+          navigator.clipboard,
+        ),
+      );
       if (!copied) return;
       if (data.truncated) {
-        onNotice?.(`Selection copied with the first ${data.rows.length.toLocaleString()} selected row(s) only.`);
+        onNotice?.(
+          `Selection copied with the first ${data.rows.length.toLocaleString()} selected row(s) only.`,
+        );
       }
       ctxMenu = null;
     } catch (e) {
@@ -433,9 +451,7 @@
       if (!gridContainer) return;
       const idx = columns.indexOf(target);
       if (idx < 0) return;
-      const header = gridContainer.querySelector<HTMLElement>(
-        `.col-header[data-colidx="${idx}"]`,
-      );
+      const header = gridContainer.querySelector<HTMLElement>(`.col-header[data-colidx="${idx}"]`);
       if (!header) return;
       if (lastLocatedHeader && lastLocatedHeader !== header) {
         lastLocatedHeader.classList.remove("locate-flash");
@@ -453,8 +469,8 @@
 
   onDestroy(() => {
     disposed = true;
-    document.removeEventListener('mousemove', onResizeMove);
-    document.removeEventListener('mouseup', onResizeEnd);
+    document.removeEventListener("mousemove", onResizeMove);
+    document.removeEventListener("mouseup", onResizeEnd);
     selection.cleanup();
     reorder.destroy();
     if (flashTimer) clearTimeout(flashTimer);
@@ -477,7 +493,9 @@
     headerCtx = { x: e.clientX, y: e.clientY, col };
   }
 
-  function closeHeaderCtx() { headerCtx = null; }
+  function closeHeaderCtx() {
+    headerCtx = null;
+  }
 
   // Copies the name exactly as the header shows it, unquoted: the usual target
   // is a filter, a spreadsheet or a message, not an SQL identifier.
@@ -564,15 +582,23 @@
       if (result.kind === "cancelled") {
         findStatus = "Search stopped: the view changed.";
       } else if (result.kind === "incomplete") {
-        findStatus = mode.kind === "virtual" && mode.countState === "failed"
-          ? "Search incomplete. Retry the row count to search all rows."
-          : "Still counting rows. Search again when the count is in.";
+        findStatus =
+          mode.kind === "virtual" && mode.countState === "failed"
+            ? "Search incomplete. Retry the row count to search all rows."
+            : "Still counting rows. Search again when the count is in.";
       } else if (result.kind === "none") {
         findStatus = "No match";
       } else {
-        selection.setSelection({ row: result.row, col: result.col }, { row: result.row, col: result.col });
+        selection.setSelection(
+          { row: result.row, col: result.col },
+          { row: result.row, col: result.col },
+        );
         revealCell(result.row, result.col);
-        findStatus = result.wrapped ? (direction === 1 ? "Wrapped to top" : "Wrapped to bottom") : "";
+        findStatus = result.wrapped
+          ? direction === 1
+            ? "Wrapped to top"
+            : "Wrapped to bottom"
+          : "";
       }
     } catch {
       if (myId !== findSearchId) return;
@@ -613,7 +639,8 @@
     const viewLeft = v.left + rowNumWidth;
     const viewRight = v.left + viewport.clientWidth;
     if (h.left < viewLeft) viewport.scrollLeft -= viewLeft - h.left;
-    else if (h.right > viewRight) viewport.scrollLeft += Math.min(h.right - viewRight, h.left - viewLeft);
+    else if (h.right > viewRight)
+      viewport.scrollLeft += Math.min(h.right - viewRight, h.left - viewLeft);
   }
 
   function handleFindInputKeydown(e: KeyboardEvent) {
@@ -647,27 +674,29 @@
   }
 
   // Header mouse-based reorder (extracted to dragReorder.ts)
-  const reorder = createDragReorder(() => columns, () => columnOps?.onReorderColumn);
+  const reorder = createDragReorder(
+    () => columns,
+    () => columnOps?.onReorderColumn,
+  );
 
   function handleGridKeydown(e: KeyboardEvent) {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
       // Let inputs/textareas handle Ctrl+A natively (select all text)
       const tag = (e.target as HTMLElement)?.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === "INPUT" || tag === "TEXTAREA") return;
       e.preventDefault();
       // While the count runs, rowCount is at most one chunk: selecting
       // 0..rowCount-1 would silently select only the rows loaded so far.
       if (countIsProvisional()) {
-        onNotice?.(mode.kind === "virtual" && mode.countState === "failed"
-          ? "Retry the row count to select all rows."
-          : "Still counting rows. Select all again when the count is in.");
+        onNotice?.(
+          mode.kind === "virtual" && mode.countState === "failed"
+            ? "Retry the row count to select all rows."
+            : "Still counting rows. Select all again when the count is in.",
+        );
         return;
       }
       if (rowCount > 0 && columns.length > 0) {
-        selection.setSelection(
-          { row: 0, col: 0 },
-          { row: rowCount - 1, col: columns.length - 1 },
-        );
+        selection.setSelection({ row: 0, col: 0 }, { row: rowCount - 1, col: columns.length - 1 });
       }
     }
   }
@@ -680,16 +709,19 @@
   function handleWindowKeydown(e: KeyboardEvent) {
     // Case-insensitive: with Caps Lock on (or Shift held), the webview reports
     // e.key as 'C', which a bare `!== 'c'` would wrongly reject.
-    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'c') return;
+    if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "c") return;
     const active = document.activeElement as HTMLElement | null;
     const textSel = window.getSelection();
-    if (!shouldHandleWindowCopy({
-      hasSelection: selection.sel != null,
-      targetTag: (e.target as HTMLElement)?.tagName,
-      isContentEditable: active?.isContentEditable ?? false,
-      hasTextSelection: textSel != null && textSel.toString().length > 0,
-      gridVisible: gridContainer?.offsetParent != null,
-    })) return;
+    if (
+      !shouldHandleWindowCopy({
+        hasSelection: selection.sel != null,
+        targetTag: (e.target as HTMLElement)?.tagName,
+        isContentEditable: active?.isContentEditable ?? false,
+        hasTextSelection: textSel != null && textSel.toString().length > 0,
+        gridVisible: gridContainer?.offsetParent != null,
+      })
+    )
+      return;
     e.preventDefault();
     void copySelection(false);
   }
@@ -710,10 +742,17 @@
     e.stopPropagation();
     pinCtx = { x: e.clientX, y: e.clientY, col };
   }
-  function closePinCtx() { pinCtx = null; }
+  function closePinCtx() {
+    pinCtx = null;
+  }
 </script>
 
-<svelte:window onkeydown={(e) => { handleWindowKeydown(e); handleFindKeydown(e); }} />
+<svelte:window
+  onkeydown={(e) => {
+    handleWindowKeydown(e);
+    handleFindKeydown(e);
+  }}
+/>
 
 <div class="grid-container" bind:this={gridContainer}>
   {#if findOpen}
@@ -721,47 +760,105 @@
       <input
         bind:this={findInput}
         bind:value={findQuery}
-        oninput={() => { cancelFind(); findStatus = ""; }}
+        oninput={() => {
+          cancelFind();
+          findStatus = "";
+        }}
         onkeydown={handleFindInputKeydown}
         class="find-input"
         type="text"
         placeholder="Find in visible columns"
         aria-label="Find in grid"
       />
-      <button class="find-btn" onclick={() => runFind(-1)} disabled={findQuery.trim() === ""} title="Previous match (Shift+F3)">Previous</button>
-      <button class="find-btn" onclick={() => runFind(1)} disabled={findQuery.trim() === ""} title="Next match (F3)">Next</button>
+      <button
+        class="find-btn"
+        onclick={() => runFind(-1)}
+        disabled={findQuery.trim() === ""}
+        title="Previous match (Shift+F3)"
+      >
+        Previous
+      </button>
+      <button
+        class="find-btn"
+        onclick={() => runFind(1)}
+        disabled={findQuery.trim() === ""}
+        title="Next match (F3)"
+      >
+        Next
+      </button>
       <span class="find-status">{findStatus}</span>
-      <button class="find-btn find-close" onclick={closeFind} title="Close (Esc)" aria-label="Close find">&times;</button>
+      <button
+        class="find-btn find-close"
+        onclick={closeFind}
+        title="Close (Esc)"
+        aria-label="Close find"
+      >
+        &times;
+      </button>
     </div>
   {/if}
-  <div class="scroll-viewport" role="grid" tabindex="0" bind:this={scrollContainer} bind:clientHeight={viewportHeight} onscroll={handleScroll} onkeydown={handleGridKeydown}>
+  <div
+    class="scroll-viewport"
+    role="grid"
+    tabindex="0"
+    bind:this={scrollContainer}
+    bind:clientHeight={viewportHeight}
+    onscroll={handleScroll}
+    onkeydown={handleGridKeydown}
+  >
     <!-- Sticky header stack: header row + (optional) filter row pinned together
          to avoid 1px subpixel drift between two independently-sticky elements -->
     <div class="sticky-header" bind:clientHeight={stickyHeight}>
       <div class="grid-row header-row" role="row">
         <div class="grid-cell row-num-header" role="columnheader">#</div>
         {#each columns as col, colIdx (colIdx)}
-          <div class="grid-cell col-header"
+          <div
+            class="grid-cell col-header"
             role="columnheader"
             tabindex={onSort ? 0 : -1}
-            aria-sort={sortColumn === col ? (sortAsc ? 'ascending' : 'descending') : 'none'}
+            aria-sort={sortColumn === col ? (sortAsc ? "ascending" : "descending") : "none"}
             class:sortable={onSort != null}
-            class:has-active-filter={(filterFor(col)?.value ?? '').trim() !== ''}
+            class:has-active-filter={(filterFor(col)?.value ?? "").trim() !== ""}
             class:crosshair={selection.colSelected(colIdx)}
             class:drag-over-header={reorder.reorderOverCol === col && reorder.reorderCol !== col}
             class:dragging={reorder.reorderCol === col}
             data-colidx={colIdx}
-            onclick={() => { if (reorder.consumeReorder()) return; onSort?.(col); }}
+            onclick={() => {
+              if (reorder.consumeReorder()) return;
+              onSort?.(col);
+            }}
             onkeydown={(e) => handleHeaderKeydown(e, col)}
             oncontextmenu={(e) => handleHeaderContextMenu(e, col)}
-            onmousedown={(e) => columnOps?.onReorderColumn ? reorder.onMouseDown(e, col) : undefined}
-            style={getColor(col) ? `background: ${getColor(col)};` : ''}>
-            <span class="cell-text">{col}</span>{#if pinStateOf(col) !== "none"}<span class="header-pin-glyph" class:modified={pinStateOf(col) === "modified"} title={pinStateOf(col) === "modified" ? "Pinned filter (modified)" : "Pinned filter"}>
-              <svg viewBox="0 0 16 16" width="9" height="9" aria-hidden="true"><path d={pinGlyphPath} fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
-            </span>{/if}{#if sortColumn === col}<span class="sort-indicator">{sortAsc ? ' \u25B2' : ' \u25BC'}</span>{/if}
+            onmousedown={(e) =>
+              columnOps?.onReorderColumn ? reorder.onMouseDown(e, col) : undefined}
+            style={getColor(col) ? `background: ${getColor(col)};` : ""}
+          >
+            <span class="cell-text">{col}</span>{#if pinStateOf(col) !== "none"}<span
+                class="header-pin-glyph"
+                class:modified={pinStateOf(col) === "modified"}
+                title={pinStateOf(col) === "modified"
+                  ? "Pinned filter (modified)"
+                  : "Pinned filter"}
+              >
+                <svg viewBox="0 0 16 16" width="9" height="9" aria-hidden="true">
+                  <path
+                    d={pinGlyphPath}
+                    fill="currentColor"
+                    stroke="currentColor"
+                    stroke-width="1.2"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </span>{/if}{#if sortColumn === col}<span class="sort-indicator">
+                {sortAsc ? " \u25B2" : " \u25BC"}
+              </span>{/if}
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <!-- svelte-ignore a11y_click_events_have_key_events -->
-            <div class="resize-handle" onmousedown={(e) => onResizeStart(e, col)} onclick={(e) => e.stopPropagation()}></div>
+            <div
+              class="resize-handle"
+              onmousedown={(e) => onResizeStart(e, col)}
+              onclick={(e) => e.stopPropagation()}
+            ></div>
           </div>
         {/each}
       </div>
@@ -777,35 +874,42 @@
                 type="text"
                 class="col-filter-input"
                 placeholder="Filter..."
-                value={f?.value ?? ''}
-                oninput={(e) => filtering?.onFilterInput?.(col, (e.target as HTMLInputElement).value)}
+                value={f?.value ?? ""}
+                oninput={(e) =>
+                  filtering?.onFilterInput?.(col, (e.target as HTMLInputElement).value)}
                 onpaste={(e) => handleFilterPaste(e, col)}
               />
               <button
                 class="regex-toggle"
                 class:active={f?.is_regex ?? false}
-                title={f?.is_regex ? 'Regex mode (e.g. foo|bar matches either). Pasting a multi-line list matches any line.' : 'Text mode — use ; for OR (foo;bar). Toggle for regex (foo|bar). Pasting a multi-line list switches to regex and matches any line.'}
+                title={f?.is_regex
+                  ? "Regex mode (e.g. foo|bar matches either). Pasting a multi-line list matches any line."
+                  : "Text mode — use ; for OR (foo;bar). Toggle for regex (foo|bar). Pasting a multi-line list switches to regex and matches any line."}
                 onclick={() => filtering?.onToggleRegex?.(col)}
-              >.*</button>
+              >
+                .*
+              </button>
               {#if pinning?.onTogglePinFilter}
                 <button
                   class="pin-btn filter-pin-btn"
                   data-pin-state={ps}
-                  title={
-                    ps === "pinned"
-                      ? "Filter is saved — click to unpin"
-                      : ps === "modified"
-                        ? "Saved filter exists — click to update, right-click to revert"
-                        : "Save filter as default for this column"
-                  }
+                  title={ps === "pinned"
+                    ? "Filter is saved — click to unpin"
+                    : ps === "modified"
+                      ? "Saved filter exists — click to update, right-click to revert"
+                      : "Save filter as default for this column"}
                   onclick={() => pinning?.onTogglePinFilter?.(col)}
                   oncontextmenu={(e) => handlePinContextMenu(e, col)}
                   aria-label="Pin column filter"
                 >
                   <svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true">
-                    <path d={pinGlyphPath}
+                    <path
+                      d={pinGlyphPath}
                       fill={ps === "none" ? "none" : "currentColor"}
-                      stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                      stroke="currentColor"
+                      stroke-width="1.2"
+                      stroke-linejoin="round"
+                    />
                   </svg>
                 </button>
               {/if}
@@ -820,16 +924,27 @@
       {#each visibleRowIndices() as rowIdx (rowIdx)}
         {@const row = getRowData(rowIdx)}
         {@const rowInSel = selection.rowSelected(rowIdx)}
-        <div class="grid-row data-row"
+        <div
+          class="grid-row data-row"
           role="row"
           tabindex="-1"
-          style="position: absolute; top: {rowIndexToVirtualTop(rowIdx, ROW_HEIGHT, scrollGeometry, dataViewportHeight, scrollTop)}px; height: {ROW_HEIGHT}px; width: 100%;"
+          style="position: absolute; top: {rowIndexToVirtualTop(
+            rowIdx,
+            ROW_HEIGHT,
+            scrollGeometry,
+            dataViewportHeight,
+            scrollTop,
+          )}px; height: {ROW_HEIGHT}px; width: 100%;"
           oncontextmenu={(e) => handleContextMenu(e, rowIdx)}
-          onmousedown={(e) => selection.onCellMouseDown(e, rowIdx)}>
-          <div class="grid-cell row-num" class:crosshair={rowInSel} role="gridcell" tabindex="-1">{rowIdx + 1}</div>
+          onmousedown={(e) => selection.onCellMouseDown(e, rowIdx)}
+        >
+          <div class="grid-cell row-num" class:crosshair={rowInSel} role="gridcell" tabindex="-1">
+            {rowIdx + 1}
+          </div>
           {#each columns as col, vi (vi)}
             {@const cell = selection.cellFlags(rowIdx, vi)}
-            <div class="grid-cell data-cell"
+            <div
+              class="grid-cell data-cell"
               role="gridcell"
               tabindex="-1"
               data-col={vi}
@@ -839,9 +954,14 @@
               class:sel-bottom={cell.bottom}
               class:sel-left={cell.left}
               class:sel-right={cell.right}
-              style={getColor(col) ? `background: ${getColor(col)};` : ''}
-              onmouseenter={() => selection.onCellMouseEnter(rowIdx, vi)}>
-              {#if !row}{:else if row[vi] === null}<span class="null-value">NULL</span>{:else}<span class="cell-text">{row[vi]}</span>{/if}
+              style={getColor(col) ? `background: ${getColor(col)};` : ""}
+              onmouseenter={() => selection.onCellMouseEnter(rowIdx, vi)}
+            >
+              {#if !row}{:else if row[vi] === null}<span class="null-value">NULL</span>{:else}<span
+                  class="cell-text"
+                >
+                  {row[vi]}
+                </span>{/if}
             </div>
           {/each}
         </div>
@@ -854,7 +974,9 @@
   <div class="sel-status-bar">
     <span>{selStats.rows.toLocaleString()} row(s), {selStats.cols} column(s)</span>
     {#if selStats.capped}
-      <span class="sel-stat">(first {DEFAULT_MAX_STATS_ROWS.toLocaleString()} rows scanned - sum/avg/min/max unavailable)</span>
+      <span class="sel-stat">
+        (first {DEFAULT_MAX_STATS_ROWS.toLocaleString()} rows scanned - sum/avg/min/max unavailable)
+      </span>
     {:else if selStats.sum !== null}
       <span class="sel-stat">Sum: {fmtNum(selStats.sum)}</span>
       <span class="sel-stat">Avg: {fmtNum(selStats.avg!)}</span>
@@ -870,11 +992,17 @@
 
 {#if ctxMenu}
   <ContextMenu x={ctxMenu.x} y={ctxMenu.y} onClose={closeContextMenu}>
-    <button class="ctx-item" disabled={materializingSelection} onclick={() => copySelection(false)}>Copy</button>
-    <button class="ctx-item" disabled={materializingSelection} onclick={() => copySelection(true)}>Copy with headers</button>
+    <button class="ctx-item" disabled={materializingSelection} onclick={() => copySelection(false)}>
+      Copy
+    </button>
+    <button class="ctx-item" disabled={materializingSelection} onclick={() => copySelection(true)}>
+      Copy with headers
+    </button>
     <div class="ctx-sep"></div>
     {#if onExport}
-      <button class="ctx-item" disabled={materializingSelection} onclick={exportSelection}>Open in Excel</button>
+      <button class="ctx-item" disabled={materializingSelection} onclick={exportSelection}>
+        Open in Excel
+      </button>
     {/if}
   </ContextMenu>
 {/if}
@@ -882,40 +1010,88 @@
 {#if pinCtx}
   <ContextMenu x={pinCtx.x} y={pinCtx.y} onClose={closePinCtx}>
     {@const ctxState = pinStateOf(pinCtx.col)}
-    <button class="ctx-item" onclick={() => { pinning?.onTogglePinFilter?.(pinCtx!.col); closePinCtx(); }}>
+    <button
+      class="ctx-item"
+      onclick={() => {
+        pinning?.onTogglePinFilter?.(pinCtx!.col);
+        closePinCtx();
+      }}
+    >
       {pinToggleLabel(ctxState, "filter")}
     </button>
     {#if ctxState === "modified" && pinning?.onRevertFilter}
-      <button class="ctx-item" onclick={() => { pinning?.onRevertFilter?.(pinCtx!.col); closePinCtx(); }}>Revert to pinned value</button>
+      <button
+        class="ctx-item"
+        onclick={() => {
+          pinning?.onRevertFilter?.(pinCtx!.col);
+          closePinCtx();
+        }}
+      >
+        Revert to pinned value
+      </button>
     {/if}
     {#if pinning?.onClearFilter}
       <div class="ctx-sep"></div>
-      <button class="ctx-item" onclick={() => { pinning?.onClearFilter?.(pinCtx!.col); closePinCtx(); }}>Clear filter</button>
+      <button
+        class="ctx-item"
+        onclick={() => {
+          pinning?.onClearFilter?.(pinCtx!.col);
+          closePinCtx();
+        }}
+      >
+        Clear filter
+      </button>
     {/if}
   </ContextMenu>
 {/if}
 
 {#if headerCtx}
   <ContextMenu x={headerCtx.x} y={headerCtx.y} onClose={closeHeaderCtx}>
-    <button class="ctx-item" onclick={() => copyColumnName(headerCtx!.col)}>Copy column name</button>
+    <button class="ctx-item" onclick={() => copyColumnName(headerCtx!.col)}>
+      Copy column name
+    </button>
     {#if columnOps?.onResetColumnWidths || columnOps?.onHideColumn}
       <div class="ctx-sep"></div>
     {/if}
     {#if columnOps?.onResetColumnWidths}
-      <button class="ctx-item" onclick={() => { columnOps?.onResetColumnWidths?.(); closeHeaderCtx(); }}>Auto-fit column widths</button>
+      <button
+        class="ctx-item"
+        onclick={() => {
+          columnOps?.onResetColumnWidths?.();
+          closeHeaderCtx();
+        }}
+      >
+        Auto-fit column widths
+      </button>
     {/if}
     {#if columnOps?.onHideColumn}
-      <button class="ctx-item" onclick={() => { columnOps?.onHideColumn?.(headerCtx!.col); closeHeaderCtx(); }}>Hide column</button>
+      <button
+        class="ctx-item"
+        onclick={() => {
+          columnOps?.onHideColumn?.(headerCtx!.col);
+          closeHeaderCtx();
+        }}
+      >
+        Hide column
+      </button>
     {/if}
     {#if columnOps?.onSetColumnColor && columnOps.colorPresets}
       <div class="ctx-sep"></div>
       <div class="ctx-color-label">Color</div>
       <div class="ctx-color-row">
         {#each columnOps.colorPresets ?? [] as color, colorIdx (colorIdx)}
-          <button class="ctx-swatch" class:active={getColor(headerCtx.col) === color}
-            style="background: {color || 'transparent'}; {!color ? 'border: 1px dashed var(--text-muted);' : ''}"
-            onclick={() => { columnOps?.onSetColumnColor?.(headerCtx!.col, color); closeHeaderCtx(); }}
-            title={color || "No color"}></button>
+          <button
+            class="ctx-swatch"
+            class:active={getColor(headerCtx.col) === color}
+            style="background: {color || 'transparent'}; {!color
+              ? 'border: 1px dashed var(--text-muted);'
+              : ''}"
+            onclick={() => {
+              columnOps?.onSetColumnColor?.(headerCtx!.col, color);
+              closeHeaderCtx();
+            }}
+            title={color || "No color"}
+          ></button>
         {/each}
       </div>
     {/if}
@@ -924,25 +1100,45 @@
 
 <style>
   .grid-container {
-    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
   }
 
   .find-bar {
-    display: flex; align-items: center; gap: 6px; padding: 4px 8px;
-    border-bottom: 1px solid var(--border-color); background: var(--bg-secondary);
-    font-size: 12px; flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    font-size: 12px;
+    flex-shrink: 0;
   }
-  .find-input { width: 240px; font-size: 12px; padding: 2px 6px; }
-  .find-btn { font-size: 11px; padding: 1px 8px; }
-  .find-status { color: var(--text-muted); font-size: 11px; }
-  .find-close { margin-left: auto; }
+  .find-input {
+    width: 240px;
+    font-size: 12px;
+    padding: 2px 6px;
+  }
+  .find-btn {
+    font-size: 11px;
+    padding: 1px 8px;
+  }
+  .find-status {
+    color: var(--text-muted);
+    font-size: 11px;
+  }
+  .find-close {
+    margin-left: auto;
+  }
 
   .sel-status-bar {
     display: flex;
     gap: 16px;
     padding: 3px 12px;
     font-size: 11px;
-    font-family: 'Cascadia Code', 'Cascadia Mono', 'Fira Code', 'Consolas', monospace;
+    font-family: "Cascadia Code", "Cascadia Mono", "Fira Code", "Consolas", monospace;
     color: var(--text-secondary);
     background: var(--bg-tertiary);
     border-top: 1px solid var(--border-color);
@@ -965,7 +1161,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     font-size: 12px;
-    font-family: 'Cascadia Code', 'Cascadia Mono', 'Fira Code', 'Consolas', monospace;
+    font-family: "Cascadia Code", "Cascadia Mono", "Fira Code", "Consolas", monospace;
     min-width: 0;
     border-right: 1px solid var(--border-color);
     display: flex;
@@ -982,7 +1178,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-  .col-header > :not(.cell-text) { flex-shrink: 0; }
+  .col-header > :not(.cell-text) {
+    flex-shrink: 0;
+  }
 
   .sticky-header {
     position: sticky;
@@ -1005,15 +1203,21 @@
     user-select: none;
     position: relative;
   }
-  .col-header.sortable { cursor: pointer; }
-  .col-header.sortable:hover { color: var(--accent); }
+  .col-header.sortable {
+    cursor: pointer;
+  }
+  .col-header.sortable:hover {
+    color: var(--accent);
+  }
   .col-header.has-active-filter {
     box-shadow: inset 0 -3px 0 var(--accent);
   }
 
   .resize-handle {
     position: absolute;
-    right: 0; top: 0; bottom: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
     width: 5px;
     cursor: col-resize;
     z-index: 1;
@@ -1092,8 +1296,12 @@
     height: 22px;
     flex-shrink: 0;
   }
-  .pin-btn[data-pin-state="none"] { opacity: 0.35; }
-  .filter-cell:hover .pin-btn[data-pin-state="none"] { opacity: 0.7; }
+  .pin-btn[data-pin-state="none"] {
+    opacity: 0.35;
+  }
+  .filter-cell:hover .pin-btn[data-pin-state="none"] {
+    opacity: 0.7;
+  }
 
   .header-pin-glyph {
     display: inline-flex;
@@ -1102,16 +1310,25 @@
     color: var(--accent);
     vertical-align: middle;
   }
-  .header-pin-glyph.modified { color: var(--warning); }
+  .header-pin-glyph.modified {
+    color: var(--warning);
+  }
 
-  .sort-indicator { color: var(--accent); font-size: 11px; }
+  .sort-indicator {
+    color: var(--accent);
+    font-size: 11px;
+  }
 
   .scroll-viewport {
-    flex: 1; overflow: auto; position: relative;
+    flex: 1;
+    overflow: auto;
+    position: relative;
   }
 
   .scroll-spacer {
-    position: relative; width: 100%; min-width: fit-content;
+    position: relative;
+    width: 100%;
+    min-width: fit-content;
   }
 
   /* Row separator lives on each cell (not on .data-row) so that selected cells
@@ -1126,7 +1343,10 @@
   }
 
   .row-num {
-    color: var(--text-muted); font-size: 11px; text-align: right; padding-right: 12px;
+    color: var(--text-muted);
+    font-size: 11px;
+    text-align: right;
+    padding-right: 12px;
   }
 
   .data-cell {
@@ -1186,10 +1406,18 @@
       inset var(--sel-l, 0px) 0 0 0 var(--accent);
   }
 
-  .data-cell.sel-top { --sel-t: 1px; }
-  .data-cell.sel-bottom { --sel-b: 1px; }
-  .data-cell.sel-left { --sel-l: 1px; }
-  .data-cell.sel-right { --sel-r: 1px; }
+  .data-cell.sel-top {
+    --sel-t: 1px;
+  }
+  .data-cell.sel-bottom {
+    --sel-b: 1px;
+  }
+  .data-cell.sel-left {
+    --sel-l: 1px;
+  }
+  .data-cell.sel-right {
+    --sel-r: 1px;
+  }
 
   /* .ctx-backdrop, .ctx-menu, .ctx-item, .ctx-sep promoted to app.css */
 
@@ -1233,7 +1461,7 @@
      locate effect, so it must be `:global` — otherwise Svelte's CSS scoping
      would rename it and the rule would silently fail to apply. */
   .col-header:global(.locate-flash)::after {
-    content: '';
+    content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
@@ -1241,7 +1469,11 @@
     animation: col-locate-flash-fade 1000ms ease-out forwards;
   }
   @keyframes col-locate-flash-fade {
-    from { opacity: 1; }
-    to { opacity: 0; }
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
   }
 </style>

@@ -63,10 +63,7 @@ export interface ClipboardTable {
 /** Whether a field needs quoting in the tab-delimited plain-text form. */
 function needsQuoting(field: string): boolean {
   return (
-    field.includes("\t") ||
-    field.includes("\n") ||
-    field.includes("\r") ||
-    field.includes('"')
+    field.includes("\t") || field.includes("\n") || field.includes("\r") || field.includes('"')
   );
 }
 
@@ -75,10 +72,7 @@ function quoteField(field: string): string {
 }
 
 function escapeHtml(field: string): string {
-  return field
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return field.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 /** Escaped cell content with CRLF/CR/LF all rendered as a single `<br>`. */
@@ -102,9 +96,7 @@ export function serializeClipboardTable(
 
   if (headers) {
     textLines.push(headers.map(quoteField).join("\t"));
-    htmlRows.push(
-      `<tr>${headers.map((h) => `<th>${htmlCell(h)}</th>`).join("")}</tr>`,
-    );
+    htmlRows.push(`<tr>${headers.map((h) => `<th>${htmlCell(h)}</th>`).join("")}</tr>`);
   }
   for (const row of rows) {
     textLines.push(row.map(quoteField).join("\t"));

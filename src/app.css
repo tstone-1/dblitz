@@ -1,4 +1,5 @@
-:root, [data-theme="light"] {
+:root,
+[data-theme="light"] {
   --bg-primary: #f8f9fa;
   --bg-secondary: #ebedef;
   --bg-tertiary: #dee1e6;
@@ -44,10 +45,15 @@
   box-sizing: border-box;
 }
 
-html, body {
+html,
+body {
   height: 100%;
   overflow: hidden;
-  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family:
+    "Segoe UI",
+    -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
   font-size: 13px;
   line-height: 1.4;
   color: var(--text-primary);
@@ -64,7 +70,9 @@ body {
   -webkit-user-select: none;
 }
 
-input, textarea, [contenteditable="true"] {
+input,
+textarea,
+[contenteditable="true"] {
   user-select: text;
   -webkit-user-select: text;
 }
@@ -87,13 +95,18 @@ input, textarea, [contenteditable="true"] {
   background: color-mix(in srgb, var(--scrollbar-thumb) 80%, var(--text-primary));
 }
 
-input, select, textarea, button {
+input,
+select,
+textarea,
+button {
   font-family: inherit;
   font-size: inherit;
   color: var(--text-primary);
 }
 
-input, select, textarea {
+input,
+select,
+textarea {
   background: var(--bg-input);
   border: 1px solid var(--border-color);
   border-radius: 4px;
@@ -101,7 +114,9 @@ input, select, textarea {
   outline: none;
 }
 
-input:focus, select:focus, textarea:focus {
+input:focus,
+select:focus,
+textarea:focus {
   border-color: var(--accent);
 }
 
@@ -128,7 +143,8 @@ table {
   width: 100%;
 }
 
-th, td {
+th,
+td {
   padding: 4px 8px;
   text-align: left;
   border-bottom: 1px solid var(--border-color);
@@ -154,7 +170,9 @@ tr:hover td {
 /* Shared context menu primitives — used by DataGrid (cell + header + pin)
  * and BrowseData (global filter pin). */
 .ctx-backdrop {
-  position: fixed; inset: 0; z-index: 99;
+  position: fixed;
+  inset: 0;
+  z-index: 99;
 }
 
 .ctx-menu {
@@ -165,7 +183,7 @@ tr:hover td {
   border-radius: 6px;
   padding: 4px 0;
   min-width: 180px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .ctx-item {
@@ -179,7 +197,9 @@ tr:hover td {
   font-size: 12px;
   cursor: pointer;
 }
-.ctx-item:hover { background: var(--bg-hover); }
+.ctx-item:hover {
+  background: var(--bg-hover);
+}
 
 .ctx-sep {
   height: 1px;
@@ -191,13 +211,29 @@ tr:hover td {
  * BrowseData (global filter pin). Padding/opacity/height vary per call site;
  * those are kept as local overrides in each component's <style>. */
 .pin-btn {
-  display: flex; align-items: center; justify-content: center;
-  border: none; background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
   cursor: pointer;
   color: var(--text-muted);
-  transition: color 120ms, opacity 120ms;
+  transition:
+    color 120ms,
+    opacity 120ms;
 }
-.pin-btn[data-pin-state="none"]:hover { opacity: 1; color: var(--text-primary); }
-.pin-btn[data-pin-state="pinned"] { color: var(--accent); opacity: 1; }
-.pin-btn[data-pin-state="modified"] { color: var(--warning); opacity: 1; }
-.pin-btn:hover { color: var(--accent); }
+.pin-btn[data-pin-state="none"]:hover {
+  opacity: 1;
+  color: var(--text-primary);
+}
+.pin-btn[data-pin-state="pinned"] {
+  color: var(--accent);
+  opacity: 1;
+}
+.pin-btn[data-pin-state="modified"] {
+  color: var(--warning);
+  opacity: 1;
+}
+.pin-btn:hover {
+  color: var(--accent);
+}

@@ -87,7 +87,11 @@ describe("findCell", () => {
   });
 
   it("finds the only match again from the match itself, as a wrap", async () => {
-    const rows: Row[] = [["a", "b"], ["c", "1200"], ["d", "e"]];
+    const rows: Row[] = [
+      ["a", "b"],
+      ["c", "1200"],
+      ["d", "e"],
+    ];
     const { run } = harness({ start: { row: 1, col: 1 } }, rows);
     expect(await run()).toEqual({ kind: "found", row: 1, col: 1, wrapped: true });
   });
@@ -106,7 +110,11 @@ describe("findCell", () => {
   });
 
   it("loads aligned blocks inside the row range", async () => {
-    const { run, loads } = harness({ start: { row: 2, col: 0 }, matches: makeCellMatcher("zzz"), blockRows: 4 });
+    const { run, loads } = harness({
+      start: { row: 2, col: 0 },
+      matches: makeCellMatcher("zzz"),
+      blockRows: 4,
+    });
     await run();
     for (const [first, last] of loads) {
       expect(first % 4).toBe(0);

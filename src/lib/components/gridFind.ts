@@ -85,7 +85,9 @@ export async function findCell(opts: FindCellOptions): Promise<FindResult> {
   // outside the range, so step 1 lands on the first (or last) cell.
   const startK = opts.start
     ? opts.start.row * colCount + opts.start.col
-    : direction === 1 ? -1 : total;
+    : direction === 1
+      ? -1
+      : total;
 
   let block: Row[] = [];
   let blockFirst = -1;

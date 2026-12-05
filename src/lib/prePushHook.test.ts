@@ -41,31 +41,45 @@ function update(ref: string, tip: string, old: string) {
 }
 
 function audit(input: string, destination = remote) {
-  const run = spawnSync("bash", [hook, "origin", destination], { cwd: repo, env, input, encoding: "utf8", timeout: 45000 });
+  const run = spawnSync("bash", [hook, "origin", destination], {
+    cwd: repo,
+    env,
+    input,
+    encoding: "utf8",
+    timeout: 45000,
+  });
   if (run.error) throw run.error;
   return { status: run.status, output: run.stdout + run.stderr };
 }
 
 describe("pre-push public-safe audit", { timeout: 60000 }, () => {
-  let base: string, clean: string, privateReject: string, marked: string, fixed: string, zeros: string;
+  let base: string,
+    clean: string,
+    privateReject: string,
+    marked: string,
+    fixed: string,
+    zeros: string;
 
   beforeAll(() => {
     mkdirSync(repo);
     mkdirSync(privateBin, { recursive: true });
-    writeFileSync(join(privateBin, "audit-agent-memory.ps1"), [
-      "param([switch]$CheckPublicSafe, [string]$CheckRepoPath)",
-      "$ForbiddenPatterns = @(",
-      `    '${marker}'`,
-      ")",
-      "$ForbiddenCommitMessagePatterns = @(",
-      "    '^[ \\t]*Synthetic message marker\\b'",
-      ")",
-      "$content = Get-Content -LiteralPath (Join-Path $CheckRepoPath 'publish sample.mjs') -Raw",
-      "if ($content.Trim() -eq 'private checker case') { Write-Output 'private diagnostic sentinel'; exit 1 }",
-      "if ($content -match $ForbiddenPatterns[0]) { Write-Output $ForbiddenPatterns[0]; exit 1 }",
-      "Write-Output $ForbiddenPatterns[0]",
-      "exit 0",
-    ].join("\n"));
+    writeFileSync(
+      join(privateBin, "audit-agent-memory.ps1"),
+      [
+        "param([switch]$CheckPublicSafe, [string]$CheckRepoPath)",
+        "$ForbiddenPatterns = @(",
+        `    '${marker}'`,
+        ")",
+        "$ForbiddenCommitMessagePatterns = @(",
+        "    '^[ \\t]*Synthetic message marker\\b'",
+        ")",
+        "$content = Get-Content -LiteralPath (Join-Path $CheckRepoPath 'publish sample.mjs') -Raw",
+        "if ($content.Trim() -eq 'private checker case') { Write-Output 'private diagnostic sentinel'; exit 1 }",
+        "if ($content -match $ForbiddenPatterns[0]) { Write-Output $ForbiddenPatterns[0]; exit 1 }",
+        "Write-Output $ForbiddenPatterns[0]",
+        "exit 0",
+      ].join("\n"),
+    );
     git(["init", "-qb", "main"]);
     base = commit("published\n");
     git(["clone", "--quiet", "--bare", "--no-local", ".", remote]);
@@ -78,7 +92,8 @@ describe("pre-push public-safe audit", { timeout: 60000 }, () => {
   afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
   it.skipIf(spawnSync("pwsh", ["-NoProfile", "-Command", "exit 0"]).status !== 0)(
-    "honors an independent private rejection and hides the diagnostic", () => {
+    "honors an independent private rejection and hides the diagnostic",
+    () => {
       const run = audit(update("main", privateReject, clean));
       expect(run.status).toBe(1);
       expect(run.output).toContain("Private audit of outgoing revisions failed");
@@ -89,7 +104,16 @@ describe("pre-push public-safe audit", { timeout: 60000 }, () => {
 
   it("checks outgoing messages independently of clean file contents", () => {
     const tree = git(["rev-parse", clean + "^{tree}"]);
-    const tip = git(["commit-tree", tree, "-p", clean, "-m", "Ordinary subject", "-m", " Synthetic message marker"]);
+    const tip = git([
+      "commit-tree",
+      tree,
+      "-p",
+      clean,
+      "-m",
+      "Ordinary subject",
+      "-m",
+      " Synthetic message marker",
+    ]);
     const run = audit(update("main", tip, clean));
     expect(run.status).toBe(1);
     expect(run.output).toContain("Outgoing commit message contains a forbidden pattern");
@@ -115,9 +139,16 @@ describe("pre-push public-safe audit", { timeout: 60000 }, () => {
   });
 
   it("blocks a Git push and leaves the local bare destination at its old tip", () => {
-    const run = spawnSync("git", ["-c", `core.hooksPath=${resolve(".githooks")}`, "push", remote, "main"], {
-      cwd: repo, env, encoding: "utf8", timeout: 45000,
-    });
+    const run = spawnSync(
+      "git",
+      ["-c", `core.hooksPath=${resolve(".githooks")}`, "push", remote, "main"],
+      {
+        cwd: repo,
+        env,
+        encoding: "utf8",
+        timeout: 45000,
+      },
+    );
     expect(run.stdout + run.stderr).toMatch(/contains a forbidden public-repo pattern/);
     expect(run.status).toBe(1);
     expect(git(["--git-dir", remote, "rev-parse", "refs/heads/main"])).toBe(base);
@@ -152,7 +183,10 @@ describe("pre-push public-safe audit", { timeout: 60000 }, () => {
   });
 
   it("stops when an outgoing tree points at an unreadable blob", () => {
-    const tree = git(["mktree", "--missing"], `100644 blob ${"1".repeat(base.length)}\tmissing.txt\n`);
+    const tree = git(
+      ["mktree", "--missing"],
+      `100644 blob ${"1".repeat(base.length)}\tmissing.txt\n`,
+    );
     const run = audit(update("tree", tree, base));
     expect(run.output).toMatch(/Cannot search tree/);
     expect(run.status).toBe(1);

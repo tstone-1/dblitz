@@ -19,10 +19,7 @@ function makeConfigStore(seed: Record<string, ViewConfig> = {}) {
     column_presets: [],
   });
   const getConfig = (t: string): ViewConfig => tables[t] ?? blank();
-  const updateConfig = (
-    t: string,
-    mutate: (cfg: ViewConfig) => void,
-  ): ViewConfig => {
+  const updateConfig = (t: string, mutate: (cfg: ViewConfig) => void): ViewConfig => {
     const cfg = tables[t] ?? blank();
     mutate(cfg);
     tables[t] = cfg;
@@ -41,7 +38,9 @@ describe("createPinnedFilters", () => {
       getColumns: () => ["name"],
       getSelectedTable: () => "users",
       getColumnFilters: () => columnFilters,
-      setColumnFilters: (next) => { columnFilters = next; },
+      setColumnFilters: (next) => {
+        columnFilters = next;
+      },
       getGlobalFilter: () => "",
       setGlobalFilter: () => {},
       triggerReload: () => {},
@@ -84,10 +83,14 @@ describe("createPinnedFilters", () => {
       getColumns: () => ["name"],
       getSelectedTable: () => "users",
       getColumnFilters: () => columnFilters,
-      setColumnFilters: next => { columnFilters = next; },
+      setColumnFilters: (next) => {
+        columnFilters = next;
+      },
       getGlobalFilter: () => "",
       setGlobalFilter: () => {},
-      triggerReload: () => { reloads += 1; },
+      triggerReload: () => {
+        reloads += 1;
+      },
       getConfig: store.getConfig,
       updateConfig: store.updateConfig,
     });
@@ -121,10 +124,16 @@ describe("createPinnedFilters", () => {
       getColumns: () => ["name"],
       getSelectedTable: () => "users",
       getColumnFilters: () => columnFilters,
-      setColumnFilters: (next) => { columnFilters = next; },
+      setColumnFilters: (next) => {
+        columnFilters = next;
+      },
       getGlobalFilter: () => globalFilter,
-      setGlobalFilter: (next) => { globalFilter = next; },
-      triggerReload: () => { reloads += 1; },
+      setGlobalFilter: (next) => {
+        globalFilter = next;
+      },
+      triggerReload: () => {
+        reloads += 1;
+      },
       getConfig: store.getConfig,
       updateConfig: store.updateConfig,
     });

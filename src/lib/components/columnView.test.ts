@@ -121,8 +121,9 @@ describe("column presets", () => {
       missing: [],
     });
     // The visible result is the preset, in its order.
-    expect(visibleColumns(orderColumns(columns, applied!.column_order), applied!.hidden_columns))
-      .toEqual(["price", "id"]);
+    expect(
+      visibleColumns(orderColumns(columns, applied!.column_order), applied!.hidden_columns),
+    ).toEqual(["price", "id"]);
   });
 
   it("keeps the hidden columns in their current order behind the shown ones", () => {
@@ -142,7 +143,10 @@ describe("column presets", () => {
   });
 
   it("reports preset columns the table does not have and skips them", () => {
-    const applied = applyColumnPreset(columns, [], { name: "P", columns: ["id", "gone", "also_gone"] });
+    const applied = applyColumnPreset(columns, [], {
+      name: "P",
+      columns: ["id", "gone", "also_gone"],
+    });
     expect(applied!.missing).toEqual(["gone", "also_gone"]);
     expect(applied!.column_order[0]).toBe("id");
     expect(applied!.column_order).not.toContain("gone");
@@ -179,12 +183,21 @@ describe("column presets", () => {
   });
 
   it("removes a preset by name", () => {
-    expect(removeColumnPreset([{ name: "A", columns: ["id"] }, { name: "B", columns: ["id"] }], "A"))
-      .toEqual([{ name: "B", columns: ["id"] }]);
+    expect(
+      removeColumnPreset(
+        [
+          { name: "A", columns: ["id"] },
+          { name: "B", columns: ["id"] },
+        ],
+        "A",
+      ),
+    ).toEqual([{ name: "B", columns: ["id"] }]);
   });
 
   it("trims and caps a preset name the way config.rs does", () => {
     expect(normalizePresetName("  Pricing  ")).toBe("Pricing");
-    expect([...normalizePresetName("ä".repeat(PRESET_NAME_MAX_LEN + 5))]).toHaveLength(PRESET_NAME_MAX_LEN);
+    expect([...normalizePresetName("ä".repeat(PRESET_NAME_MAX_LEN + 5))]).toHaveLength(
+      PRESET_NAME_MAX_LEN,
+    );
   });
 });

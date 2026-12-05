@@ -165,32 +165,55 @@
     chunkSize: CHUNK_SIZE,
     filterDebounceMs: FILTER_DEBOUNCE_MS,
     getSelectedTable: () => selectedTable,
-    setSelectedTable: (value) => { selectedTable = value; },
+    setSelectedTable: (value) => {
+      selectedTable = value;
+    },
     getColumns: () => columns,
-    setColumns: (value) => { columns = value; },
-    setTotalRows: (value) => { totalRows = value; },
+    setColumns: (value) => {
+      columns = value;
+    },
+    setTotalRows: (value) => {
+      totalRows = value;
+    },
     getGlobalFilter: () => globalFilter,
-    setGlobalFilter: (value) => { globalFilter = value; },
+    setGlobalFilter: (value) => {
+      globalFilter = value;
+    },
     getColumnFilters: () => columnFilters,
-    setColumnFilters: (value) => { columnFilters = value; },
+    setColumnFilters: (value) => {
+      columnFilters = value;
+    },
     getSortColumn: () => sortColumn,
-    setSortColumn: (value) => { sortColumn = value; },
+    setSortColumn: (value) => {
+      sortColumn = value;
+    },
     getSortAsc: () => sortAsc,
-    setSortAsc: (value) => { sortAsc = value; },
-    setLoading: (value) => { loading = value; },
-    setCountState: (value) => { countState = value; },
-    setError: (message) => { appState.error = message; },
+    setSortAsc: (value) => {
+      sortAsc = value;
+    },
+    setLoading: (value) => {
+      loading = value;
+    },
+    setCountState: (value) => {
+      countState = value;
+    },
+    setError: (message) => {
+      appState.error = message;
+    },
     getVisibleColumns: () => visColsList,
     getColumnIndex: (col) => colIndexMap.get(col),
-    getCachedTableColumns: (table) => Object.hasOwn(appState.tableColumns, table)
-      ? appState.tableColumns[table] : undefined,
+    getCachedTableColumns: (table) =>
+      Object.hasOwn(appState.tableColumns, table) ? appState.tableColumns[table] : undefined,
     loadTableColumns: async (table) => {
       const generation = appState.dbOpenGeneration;
       const info = await getColumns(table);
       const names = info.map((col) => col.name);
       if (generation === appState.dbOpenGeneration) {
         appState.tableColumns = { ...appState.tableColumns, [table]: names };
-        appState.tableColumnTypes = { ...appState.tableColumnTypes, [table]: Object.fromEntries(info.map((col) => [col.name, col.col_type])) };
+        appState.tableColumnTypes = {
+          ...appState.tableColumnTypes,
+          [table]: Object.fromEntries(info.map((col) => [col.name, col.col_type])),
+        };
       }
       return names;
     },
@@ -306,8 +329,8 @@
 
   /** Compute reasonable column widths by measuring content with canvas. */
   function measureAutoWidths(): Record<string, number> {
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d')!;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d")!;
     return computeAutoWidths({
       columns: visCols(),
       rows: virtualRows.firstChunkRows(),
@@ -332,8 +355,9 @@
 
   async function exportSelection(data: SelectionData) {
     const schemas = appState.tableColumnTypes;
-    const schema = selectedTable && Object.hasOwn(schemas, selectedTable) ? schemas[selectedTable] : {};
-    const types = data.headers.map(h => Object.hasOwn(schema, h) ? schema[h] : "");
+    const schema =
+      selectedTable && Object.hasOwn(schemas, selectedTable) ? schemas[selectedTable] : {};
+    const types = data.headers.map((h) => (Object.hasOwn(schema, h) ? schema[h] : ""));
     const written = await exportToXlsx({
       engine: appState.sqlEngine,
       headers: data.headers,
@@ -347,7 +371,8 @@
     if (!selectedTable) return "";
     const colors = getTableConfig(selectedTable).column_colors;
     return Object.hasOwn(colors, col) && typeof colors[col] === "string"
-      ? columnColorForTheme(colors[col], appState.theme) : "";
+      ? columnColorForTheme(colors[col], appState.theme)
+      : "";
   }
 
   function handleFilterInput(col: string, value: string) {
@@ -376,9 +401,13 @@
     getColumns: () => columns,
     getSelectedTable: () => selectedTable,
     getColumnFilters: () => columnFilters,
-    setColumnFilters: (cf) => { columnFilters = cf; },
+    setColumnFilters: (cf) => {
+      columnFilters = cf;
+    },
     getGlobalFilter: () => globalFilter,
-    setGlobalFilter: (v) => { globalFilter = v; },
+    setGlobalFilter: (v) => {
+      globalFilter = v;
+    },
     triggerReload: () => debouncedReload(),
     getConfig: getTableConfig,
     updateConfig: updateTableConfig,
@@ -393,7 +422,12 @@
   function reorderColumns(fromCol: string, toCol: string) {
     if (!selectedTable) return;
     // See reorderColumn: a column missing from the saved order must drag too.
-    const order = reorderColumn(columns, getTableConfig(selectedTable).column_order, fromCol, toCol);
+    const order = reorderColumn(
+      columns,
+      getTableConfig(selectedTable).column_order,
+      fromCol,
+      toCol,
+    );
     if (!order) return;
     updateTableConfig(selectedTable, (next) => {
       next.column_order = order;
@@ -446,8 +480,12 @@
 {:else}
   <div class="browse-layout">
     <div class="sidebar" class:collapsed={sidebarCollapsed}>
-      <button class="sidebar-toggle" onclick={() => (sidebarCollapsed = !sidebarCollapsed)} title={sidebarCollapsed ? 'Show tables' : 'Hide tables'}>
-        {sidebarCollapsed ? '>' : '<'}
+      <button
+        class="sidebar-toggle"
+        onclick={() => (sidebarCollapsed = !sidebarCollapsed)}
+        title={sidebarCollapsed ? "Show tables" : "Hide tables"}
+      >
+        {sidebarCollapsed ? ">" : "<"}
       </button>
       {#if !sidebarCollapsed}
         <div class="table-selector">
@@ -458,7 +496,9 @@
               onclick={() => selectTable(table.name)}
             >
               {table.name}
-              <span class="cnt">{table.row_count < 0 ? '?' : table.row_count.toLocaleString()}</span>
+              <span class="cnt">
+                {table.row_count < 0 ? "?" : table.row_count.toLocaleString()}
+              </span>
             </button>
           {/each}
         </div>
@@ -473,28 +513,33 @@
               type="text"
               placeholder="Global filter (all columns)..."
               value={globalFilter}
-              oninput={(e) => { globalFilter = e.currentTarget.value; debouncedReload(); }}
+              oninput={(e) => {
+                globalFilter = e.currentTarget.value;
+                debouncedReload();
+              }}
               class="global-filter"
             />
             <button
               class="pin-btn global-pin-btn"
               data-pin-state={pinned.globalFilterPinState}
-              title={
-                pinned.globalFilterPinState === "pinned"
-                  ? "Global filter is saved — click to unpin"
-                  : pinned.globalFilterPinState === "modified"
-                    ? "Saved global filter exists — click to update, right-click to revert"
-                    : "Save global filter as default for this table"
-              }
+              title={pinned.globalFilterPinState === "pinned"
+                ? "Global filter is saved — click to unpin"
+                : pinned.globalFilterPinState === "modified"
+                  ? "Saved global filter exists — click to update, right-click to revert"
+                  : "Save global filter as default for this table"}
               onclick={pinned.toggleGlobalFilterPin}
               oncontextmenu={pinned.openGlobalPinCtx}
               aria-label="Pin global filter"
             >
               <!-- pin glyph -->
               <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-                <path d={pinGlyphPath}
+                <path
+                  d={pinGlyphPath}
                   fill={pinned.globalFilterPinState === "none" ? "none" : "currentColor"}
-                  stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/>
+                  stroke="currentColor"
+                  stroke-width="1.2"
+                  stroke-linejoin="round"
+                />
               </svg>
             </button>
           </div>
@@ -503,37 +548,58 @@
             onclick={pinned.handleResetClick}
             title="Reset filters to their saved (pinned) defaults — Shift+click also clears the pinned defaults themselves"
             aria-label="Reset filters"
-          >Reset</button>
+          >
+            Reset
+          </button>
           <div class="filter-help-wrap">
-            <button class="filter-help-btn" class:active={showFilterHelp} onclick={() => (showFilterHelp = !showFilterHelp)} title="Filter syntax help">?</button>
+            <button
+              class="filter-help-btn"
+              class:active={showFilterHelp}
+              onclick={() => (showFilterHelp = !showFilterHelp)}
+              title="Filter syntax help"
+            >
+              ?
+            </button>
             {#if showFilterHelp}
               <!-- svelte-ignore a11y_no_static_element_interactions -->
               <!-- svelte-ignore a11y_click_events_have_key_events -->
               <div class="filter-help-backdrop" onclick={() => (showFilterHelp = false)}></div>
               <div class="filter-help-popover">
                 <div class="help-title">Column filter syntax</div>
-                <table class="help-table"><tbody>
-                  <tr><td class="help-example">hello</td><td>contains "hello"</td></tr>
-                  <tr><td class="help-example">=hello</td><td>exactly "hello"</td></tr>
-                  <tr><td class="help-example">&lt;&gt;hello</td><td>not containing "hello"</td></tr>
-                  <tr><td class="help-example">&lt;&gt;</td><td>non-empty values only</td></tr>
-                  <tr><td class="help-example">&gt;100</td><td>greater than 100</td></tr>
-                  <tr><td class="help-example">&lt;=50</td><td>at most 50</td></tr>
-                </tbody></table>
+                <table class="help-table">
+                  <tbody>
+                    <tr><td class="help-example">hello</td><td>contains "hello"</td></tr>
+                    <tr><td class="help-example">=hello</td><td>exactly "hello"</td></tr>
+                    <tr>
+                      <td class="help-example">&lt;&gt;hello</td><td>not containing "hello"</td>
+                    </tr>
+                    <tr><td class="help-example">&lt;&gt;</td><td>non-empty values only</td></tr>
+                    <tr><td class="help-example">&gt;100</td><td>greater than 100</td></tr>
+                    <tr><td class="help-example">&lt;=50</td><td>at most 50</td></tr>
+                  </tbody>
+                </table>
                 <div class="help-divider"></div>
                 <div class="help-title">Combine with <code>;</code></div>
-                <table class="help-table"><tbody>
-                  <tr><td class="help-example">foo;bar</td><td>contains "foo" OR "bar"</td></tr>
-                  <tr><td class="help-example">&lt;&gt;A;&lt;&gt;B</td><td>excludes "A" AND "B"</td></tr>
-                  <tr><td class="help-example">&gt;10;&lt;100</td><td>between 10 and 100</td></tr>
-                </tbody></table>
+                <table class="help-table">
+                  <tbody>
+                    <tr><td class="help-example">foo;bar</td><td>contains "foo" OR "bar"</td></tr>
+                    <tr>
+                      <td class="help-example">&lt;&gt;A;&lt;&gt;B</td><td>excludes "A" AND "B"</td>
+                    </tr>
+                    <tr><td class="help-example">&gt;10;&lt;100</td><td>between 10 and 100</td></tr>
+                  </tbody>
+                </table>
                 <div class="help-divider"></div>
                 <div class="help-hint">Toggle <code>.*</code> for regex mode</div>
-                <div class="help-hint">Column filters skip NULL cells. Regex filters treat NULL as empty text.</div>
+                <div class="help-hint">
+                  Column filters skip NULL cells. Regex filters treat NULL as empty text.
+                </div>
               </div>
             {/if}
           </div>
-          <button onclick={() => (showColumnSettings = !showColumnSettings)} class="settings-btn">Columns</button>
+          <button onclick={() => (showColumnSettings = !showColumnSettings)} class="settings-btn">
+            Columns
+          </button>
           <button
             onclick={() => (showFinder = !showFinder)}
             class="settings-btn find-col-btn"
@@ -541,8 +607,16 @@
             aria-label="Find column"
           >
             <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
-              <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/>
-              <line x1="10.5" y1="10.5" x2="14" y2="14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+              <circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5" />
+              <line
+                x1="10.5"
+                y1="10.5"
+                x2="14"
+                y2="14"
+                stroke="currentColor"
+                stroke-width="1.5"
+                stroke-linecap="round"
+              />
             </svg>
             <span>Find column</span>
             <kbd class="kbd-hint">{modKey}+Shift+F</kbd>
@@ -559,11 +633,11 @@
 
         {#if showColumnSettings && selectedTable}
           <ColumnSettings
-            columns={columns}
+            {columns}
             hiddenColumns={getTableConfig(selectedTable).hidden_columns}
             columnOrder={getTableConfig(selectedTable).column_order}
             colorPresets={colorPresets()}
-            getColumnColor={getColumnColor}
+            {getColumnColor}
             onToggleHidden={toggleColumnHidden}
             onSetColor={setColumnColor}
             onReorder={reorderColumns}
@@ -580,7 +654,9 @@
         {#if columns.length > 0 && visColsList.length === 0}
           <div class="all-hidden">
             All columns are hidden.
-            <button class="settings-btn" onclick={() => setAllColumnsHidden(false)}>Show all</button>
+            <button class="settings-btn" onclick={() => setAllColumnsHidden(false)}>
+              Show all
+            </button>
           </div>
         {/if}
 
@@ -598,8 +674,8 @@
             countState,
           }}
           columnColors={visColColors}
-          sortColumn={sortColumn}
-          sortAsc={sortAsc}
+          {sortColumn}
+          {sortAsc}
           onSort={handleSort}
           filtering={{
             columnFilters,
@@ -612,7 +688,9 @@
             onSetColumnColor: setColumnColor,
             onReorderColumn: reorderColumns,
             colorPresets: colorPresets(),
-            initialColumnWidths: selectedTable ? (getTableConfig(selectedTable).column_widths ?? {}) : {},
+            initialColumnWidths: selectedTable
+              ? (getTableConfig(selectedTable).column_widths ?? {})
+              : {},
             onResizeColumn: setColumnWidth,
             onResetColumnWidths: resetColumnWidths,
           }}
@@ -625,7 +703,7 @@
           onExport={exportSelection}
           onNotice={(message) => (appState.notice = message)}
           onError={(message) => (appState.error = message)}
-          locateRequest={locateRequest}
+          {locateRequest}
         />
 
         <ColumnFinder
@@ -647,32 +725,69 @@
 {/if}
 
 {#if pinned.globalPinCtx}
-  <ContextMenu x={pinned.globalPinCtx.x} y={pinned.globalPinCtx.y} onClose={pinned.closeGlobalPinCtx}>
-    <button class="ctx-item" onclick={() => { pinned.toggleGlobalFilterPin(); pinned.closeGlobalPinCtx(); }}>
+  <ContextMenu
+    x={pinned.globalPinCtx.x}
+    y={pinned.globalPinCtx.y}
+    onClose={pinned.closeGlobalPinCtx}
+  >
+    <button
+      class="ctx-item"
+      onclick={() => {
+        pinned.toggleGlobalFilterPin();
+        pinned.closeGlobalPinCtx();
+      }}
+    >
       {pinToggleLabel(pinned.globalFilterPinState, "global filter")}
     </button>
     {#if pinned.globalFilterPinState === "modified"}
-      <button class="ctx-item" onclick={() => { pinned.revertGlobalFilter(); pinned.closeGlobalPinCtx(); }}>Revert to pinned value</button>
+      <button
+        class="ctx-item"
+        onclick={() => {
+          pinned.revertGlobalFilter();
+          pinned.closeGlobalPinCtx();
+        }}
+      >
+        Revert to pinned value
+      </button>
     {/if}
     <div class="ctx-sep"></div>
-    <button class="ctx-item" onclick={() => { pinned.clearGlobalFilter(); pinned.closeGlobalPinCtx(); }}>Clear global filter</button>
+    <button
+      class="ctx-item"
+      onclick={() => {
+        pinned.clearGlobalFilter();
+        pinned.closeGlobalPinCtx();
+      }}
+    >
+      Clear global filter
+    </button>
   </ContextMenu>
 {/if}
 
 <style>
   .empty {
-    display: flex; align-items: center; justify-content: center;
-    height: 100%; color: var(--text-muted); font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: var(--text-muted);
+    font-size: 14px;
   }
 
   .all-hidden {
-    display: flex; align-items: center; gap: 8px; padding: 6px 8px;
-    font-size: 12px; color: var(--text-muted);
-    border-bottom: 1px solid var(--border-color); background: var(--bg-secondary);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border-color);
+    background: var(--bg-secondary);
   }
 
   .browse-layout {
-    display: flex; height: 100%; overflow: hidden;
+    display: flex;
+    height: 100%;
+    overflow: hidden;
   }
 
   .sidebar {
@@ -701,7 +816,10 @@
     align-items: center;
     justify-content: center;
   }
-  .sidebar-toggle:hover { background: var(--bg-hover); color: var(--text-primary); }
+  .sidebar-toggle:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
 
   .table-selector {
     width: 160px;
@@ -710,48 +828,82 @@
   }
 
   .table-btn {
-    display: flex; justify-content: space-between; width: 100%;
-    padding: 5px 10px; border: none; border-radius: 0;
-    text-align: left; background: transparent; font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    padding: 5px 10px;
+    border: none;
+    border-radius: 0;
+    text-align: left;
+    background: transparent;
+    font-size: 12px;
   }
-  .table-btn:hover { background: var(--bg-hover); }
-  .table-btn.selected { background: var(--bg-tertiary); border-left: 3px solid var(--accent); }
-  .cnt { color: var(--text-muted); font-size: 10px; }
+  .table-btn:hover {
+    background: var(--bg-hover);
+  }
+  .table-btn.selected {
+    background: var(--bg-tertiary);
+    border-left: 3px solid var(--accent);
+  }
+  .cnt {
+    color: var(--text-muted);
+    font-size: 10px;
+  }
 
   .data-area {
-    flex: 1; display: flex; flex-direction: column; overflow: hidden;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     position: relative; /* anchor for ColumnFinder popover */
   }
 
   .filter-bar {
-    display: flex; align-items: center; gap: 8px;
-    padding: 6px 8px; border-bottom: 1px solid var(--border-color); flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-color);
+    flex-shrink: 0;
   }
   .global-filter-wrap {
-    flex: 1; max-width: 300px;
-    display: flex; align-items: stretch;
+    flex: 1;
+    max-width: 300px;
+    display: flex;
+    align-items: stretch;
     border: 1px solid var(--border-color);
     border-radius: 4px;
     background: var(--bg-primary);
     overflow: hidden;
     transition: border-color 120ms;
   }
-  .global-filter-wrap[data-pin-state="pinned"] { border-color: var(--accent); }
-  .global-filter-wrap[data-pin-state="modified"] { border-color: var(--warning); }
-  .global-filter {
-    flex: 1; min-width: 0;
-    border: none; background: transparent;
-    padding: 3px 6px;
-    font-size: 12px; color: var(--text-primary);
+  .global-filter-wrap[data-pin-state="pinned"] {
+    border-color: var(--accent);
   }
-  .global-filter:focus { outline: none; }
+  .global-filter-wrap[data-pin-state="modified"] {
+    border-color: var(--warning);
+  }
+  .global-filter {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    padding: 3px 6px;
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+  .global-filter:focus {
+    outline: none;
+  }
 
   /* base .pin-btn (layout/color/hover-to-accent) promoted to app.css;
      padding/opacity here are this call site's local overrides. */
   .pin-btn {
     padding: 0 6px;
   }
-  .pin-btn[data-pin-state="none"] { opacity: 0.45; }
+  .pin-btn[data-pin-state="none"] {
+    opacity: 0.45;
+  }
 
   .global-pin-btn {
     border-left: 1px solid var(--border-color);
@@ -773,62 +925,101 @@
   }
 
   .filter-help-backdrop {
-    position: fixed; inset: 0; z-index: 49;
+    position: fixed;
+    inset: 0;
+    z-index: 49;
   }
-  .filter-help-wrap { position: relative; }
+  .filter-help-wrap {
+    position: relative;
+  }
   .filter-help-btn {
-    width: 22px; height: 22px; border-radius: 50%;
-    border: 1px solid var(--border-color); background: transparent;
-    color: var(--text-muted); font-size: 12px; font-weight: 600;
-    cursor: pointer; padding: 0;
-    display: flex; align-items: center; justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid var(--border-color);
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
-  .filter-help-btn:hover, .filter-help-btn.active {
-    background: var(--accent); color: var(--bg-primary); border-color: var(--accent);
+  .filter-help-btn:hover,
+  .filter-help-btn.active {
+    background: var(--accent);
+    color: var(--bg-primary);
+    border-color: var(--accent);
   }
 
   .filter-help-popover {
-    position: absolute; top: 28px; left: -60px; z-index: 50;
-    background: var(--bg-secondary); border: 1px solid var(--border-color);
-    border-radius: 8px; padding: 10px 14px;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.18);
-    width: 260px; font-size: 12px;
+    position: absolute;
+    top: 28px;
+    left: -60px;
+    z-index: 50;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 10px 14px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+    width: 260px;
+    font-size: 12px;
   }
 
   .help-title {
-    font-size: 11px; font-weight: 600; color: var(--text-muted);
-    text-transform: uppercase; margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 4px;
   }
   .help-title code {
-    text-transform: none; background: var(--bg-tertiary);
-    padding: 1px 4px; border-radius: 3px; font-size: 12px;
+    text-transform: none;
+    background: var(--bg-tertiary);
+    padding: 1px 4px;
+    border-radius: 3px;
+    font-size: 12px;
   }
 
   .help-table {
-    width: 100%; border-collapse: collapse;
+    width: 100%;
+    border-collapse: collapse;
   }
   .help-table td {
-    padding: 2px 0; vertical-align: top;
+    padding: 2px 0;
+    vertical-align: top;
   }
   .help-example {
-    font-family: 'Cascadia Code', 'Consolas', monospace;
-    color: var(--accent); white-space: nowrap; padding-right: 12px !important;
+    font-family: "Cascadia Code", "Consolas", monospace;
+    color: var(--accent);
+    white-space: nowrap;
+    padding-right: 12px !important;
     width: 1%; /* shrink to content */
   }
 
   .help-divider {
-    height: 1px; background: var(--border-color); margin: 6px 0;
+    height: 1px;
+    background: var(--border-color);
+    margin: 6px 0;
   }
 
   .help-hint {
-    color: var(--text-muted); font-size: 11px;
+    color: var(--text-muted);
+    font-size: 11px;
   }
   .help-hint code {
-    background: var(--bg-tertiary); padding: 1px 4px; border-radius: 3px;
+    background: var(--bg-tertiary);
+    padding: 1px 4px;
+    border-radius: 3px;
     font-family: monospace;
   }
 
-  .settings-btn { font-size: 12px; padding: 3px 10px; }
+  .settings-btn {
+    font-size: 12px;
+    padding: 3px 10px;
+  }
   .find-col-btn {
     display: inline-flex;
     align-items: center;
@@ -836,7 +1027,7 @@
     padding: 3px 6px 3px 8px;
   }
   .find-col-btn .kbd-hint {
-    font-family: 'Cascadia Code', 'Cascadia Mono', 'Consolas', monospace;
+    font-family: "Cascadia Code", "Cascadia Mono", "Consolas", monospace;
     font-size: 10px;
     line-height: 1;
     padding: 2px 4px;
@@ -845,8 +1036,19 @@
     color: var(--text-muted);
     background: var(--bg-tertiary);
   }
-  .row-info { margin-left: auto; color: var(--text-secondary); font-size: 12px; }
-  .loading-indicator { color: var(--warning); font-size: 11px; animation: pulse 1s infinite; }
-  @keyframes pulse { 50% { opacity: 0.5; } }
-
+  .row-info {
+    margin-left: auto;
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  .loading-indicator {
+    color: var(--warning);
+    font-size: 11px;
+    animation: pulse 1s infinite;
+  }
+  @keyframes pulse {
+    50% {
+      opacity: 0.5;
+    }
+  }
 </style>

@@ -14,9 +14,7 @@ describe("filter operator metadata", () => {
     const backend = readFileSync("src-tauri/src/db/filters.rs", "utf8");
     const stringOps = [...backend.matchAll(/strip_prefix\("([^"]+)"\)/g)].map((m) => m[1]);
     const charOps = [...backend.matchAll(/strip_prefix\('([^']+)'\)/g)].map((m) => m[1]);
-    const backendOps = [...stringOps, ...charOps]
-      .filter((op) => op !== "<>")
-      .sort();
+    const backendOps = [...stringOps, ...charOps].filter((op) => op !== "<>").sort();
 
     expect([...OPERAND_REQUIRED_OPS].sort()).toEqual(backendOps);
   });
@@ -34,9 +32,7 @@ describe("filter operator metadata", () => {
     const backend = readFileSync("src-tauri/src/db/filters.rs", "utf8");
     const stringOps = [...backend.matchAll(/strip_prefix\("([^"]+)"\)/g)].map((m) => m[1]);
     const charOps = [...backend.matchAll(/strip_prefix\('([^']+)'\)/g)].map((m) => m[1]);
-    const backendOps = [...stringOps, ...charOps]
-      .filter((op) => op !== "<>")
-      .sort();
+    const backendOps = [...stringOps, ...charOps].filter((op) => op !== "<>").sort();
 
     const incompleteOpsAlternatives = INCOMPLETE_OPS.source
       .replace(/^\^\(/, "")
@@ -142,7 +138,10 @@ describe("filterAfterListPaste", () => {
 
   it("preserves both anchors around a pasted list", () => {
     const filter = filterAfterListPaste({ value: "^X$", is_regex: true }, 1, 2, "A\nB")!;
-    expect(["A", "B", "Ax", "xB"].filter(value => new RegExp(filter.value).test(value))).toEqual(["A", "B"]);
+    expect(["A", "B", "Ax", "xB"].filter((value) => new RegExp(filter.value).test(value))).toEqual([
+      "A",
+      "B",
+    ]);
   });
 
   it("replaces only the selection in a regex-mode filter", () => {

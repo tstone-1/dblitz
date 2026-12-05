@@ -5,11 +5,7 @@
     exportToXlsx,
     type SqlResult,
   } from "#lib/ipc.ts";
-  import {
-    appState,
-    getTableConfig,
-    appendSqlHistory,
-  } from "#lib/store.svelte.ts";
+  import { appState, getTableConfig, appendSqlHistory } from "#lib/store.svelte.ts";
   import DataGrid from "./DataGrid.svelte";
   import { exportNotice } from "./exportNotice";
   import { selectionColumnTypes, type SelectionData } from "./selectionData";
@@ -31,9 +27,7 @@
   // Non-null only while the verdict is about exactly the text Execute would
   // run, in the open database. A verdict still pending for newer text blocks
   // nothing.
-  let blockReason = $derived(
-    blockReasonFor(lastCheck, runnableSql, appState.dbOpenGeneration),
-  );
+  let blockReason = $derived(blockReasonFor(lastCheck, runnableSql, appState.dbOpenGeneration));
   let result = $state<SqlResult | null>(null);
   // The query that produced `result` — the editor `sql` may change afterwards,
   // so color lookup must key off what actually ran, not the current text.
@@ -103,9 +97,15 @@
     getSql: () => runnableSql,
     getBlockReason: (statement) => blockReasonFor(lastCheck, statement, appState.dbOpenGeneration),
     isRunning: () => running,
-    setRunning: (value) => { running = value; },
-    setResult: (value) => { result = value; },
-    setExecutedSql: (value) => { executedSql = value; },
+    setRunning: (value) => {
+      running = value;
+    },
+    setResult: (value) => {
+      result = value;
+    },
+    setExecutedSql: (value) => {
+      executedSql = value;
+    },
     executeSql: (statement) => executeSqlCmd(statement),
     addHistoryEntry: appendSqlHistory,
   });
@@ -142,10 +142,7 @@
     // and the previous name search started at column 0 - so selecting only the
     // second `value` resolved the first one's type and exported text like
     // `00123` as the number 123. `columnIndices` carries the answer.
-    const columnTypes = selectionColumnTypes(
-      data.columnIndices,
-      result?.column_types ?? [],
-    );
+    const columnTypes = selectionColumnTypes(data.columnIndices, result?.column_types ?? []);
     const written = await exportToXlsx({
       engine: appState.sqlEngine,
       headers: data.headers,
@@ -169,18 +166,15 @@
         {:else if runnableKind === "statement"}
           <span class="hint">Read-only — {modKey}+Enter runs the highlighted statement</span>
         {:else}
-          <span class="hint">Read-only — {modKey}+Enter to execute · Ctrl+Space for suggestions</span>
+          <span class="hint">
+            Read-only — {modKey}+Enter to execute · Ctrl+Space for suggestions
+          </span>
         {/if}
-        <button
-          onclick={() => (showHistory = !showHistory)}
-          class="history-btn"
-        >
+        <button onclick={() => (showHistory = !showHistory)} class="history-btn">
           History ({appState.sqlHistory.length})
         </button>
         {#if running}
-          <button onclick={cancelExecution} class="run-btn cancel-btn">
-            Cancel
-          </button>
+          <button onclick={cancelExecution} class="run-btn cancel-btn"> Cancel </button>
         {:else}
           <button
             onclick={() => executeSql()}
@@ -241,22 +235,24 @@
         {#if !result.error}
           <div class="result-info">
             {#if result.rows.length > 0}
-              {result.rows.length} row{result.rows.length !== 1 ? 's' : ''} returned
+              {result.rows.length} row{result.rows.length !== 1 ? "s" : ""} returned
             {:else}
               Query executed successfully
             {/if}
           </div>
           {#if result.truncated}
             <div class="result-warning">
-              Showing the first {result.rows.length.toLocaleString()} rows (result
-              cap) — narrow your query or page with OFFSET to see more.
+              Showing the first {result.rows.length.toLocaleString()} rows (result cap) — narrow your
+              query or page with OFFSET to see more.
             </div>
           {/if}
         {:else if result.rows.length > 0}
           <!-- A mid-iteration SQL error still leaves already-fetched rows -
                show them below the error banner instead of hiding them. -->
           <div class="result-warning">
-            Showing the {result.rows.length.toLocaleString()} row{result.rows.length !== 1 ? 's' : ''}
+            Showing the {result.rows.length.toLocaleString()} row{result.rows.length !== 1
+              ? "s"
+              : ""}
             fetched before the error above — results are partial.
           </div>
         {/if}

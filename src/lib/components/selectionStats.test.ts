@@ -36,9 +36,11 @@ describe("buildSelectionStats", () => {
   });
 
   it("ignores whitespace but counts numeric zero", () => {
-    const stats = (row: string[]) => buildSelectionStats({
-      selection: { r0: 0, r1: 0, c0: 0, c1: row.length - 1 }, getRow: () => row,
-    });
+    const stats = (row: string[]) =>
+      buildSelectionStats({
+        selection: { r0: 0, r1: 0, c0: 0, c1: row.length - 1 },
+        getRow: () => row,
+      });
     expect(stats(["8", " ", "\t"])).toMatchObject({ avg: 8, min: 8 });
     expect(stats(["8", " 0 "])).toMatchObject({ avg: 4, min: 0 });
   });
@@ -263,7 +265,10 @@ describe("buildSelectionStats", () => {
       selection: { r0: 0, r1: totalRows - 1, c0: 0, c1: cols - 1 },
       // Only row 0 is loaded; the rest is still being fetched.
       getRow: (index) => (index === 0 ? Array.from({ length: cols }, () => "1") : null),
-      isSelected: () => { isSelectedCalls++; return true; },
+      isSelected: () => {
+        isSelectedCalls++;
+        return true;
+      },
       selectedRowCount: totalRows,
       selectedColumnCount: cols,
       hasMultipleSelectedCells: true,
@@ -325,7 +330,8 @@ it.each([
   ["4503599627370496.25", "-4503599627370496"],
 ])("withholds rounded totals for %s and %s", (a, b) => {
   const stats = buildSelectionStats({
-    selection: { r0: 0, r1: 0, c0: 0, c1: 1 }, getRow: () => [a, b],
+    selection: { r0: 0, r1: 0, c0: 0, c1: 1 },
+    getRow: () => [a, b],
   });
   expect(stats).toMatchObject({ sum: null, avg: null, precisionLimited: true });
 });

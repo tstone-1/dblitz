@@ -23,7 +23,9 @@ describe("store localStorage loaders", () => {
       configurable: true,
       value: {
         localStorage: {
-          get length() { return storage.size; },
+          get length() {
+            return storage.size;
+          },
           key: (index: number) => [...storage.keys()][index] ?? null,
           clear: () => storage.clear(),
           getItem: (key: string) => storage.get(key) ?? null,
@@ -46,7 +48,9 @@ describe("store localStorage loaders", () => {
   });
 
   it("keeps a history write error outside the SQL result path", () => {
-    vi.spyOn(window.localStorage, "setItem").mockImplementationOnce(() => { throw new Error("Quota"); });
+    vi.spyOn(window.localStorage, "setItem").mockImplementationOnce(() => {
+      throw new Error("Quota");
+    });
     expect(() => appendSqlHistory({ sql: "SELECT 1", timestamp: 1, error: false })).not.toThrow();
     expect(appState.notice).toContain("history could not be saved");
   });
@@ -61,9 +65,15 @@ describe("store localStorage loaders", () => {
       setItem(key, value);
     });
     appendSqlHistory(entry("A"));
-    expect(loadSqlHistory().map(e => e.sql).sort()).toEqual(["A", "B", "legacy"]);
+    expect(
+      loadSqlHistory()
+        .map((e) => e.sql)
+        .sort(),
+    ).toEqual(["A", "B", "legacy"]);
     for (let i = 0; i < 101; i++) appendSqlHistory(entry(String(i)));
-    expect(loadSqlHistory().map(e => e.sql)).toEqual(Array.from({length: 100}, (_, i) => String(100 - i)));
+    expect(loadSqlHistory().map((e) => e.sql)).toEqual(
+      Array.from({ length: 100 }, (_, i) => String(100 - i)),
+    );
     expect(window.localStorage.length).toBe(100);
   });
 
@@ -126,21 +136,23 @@ describe("database open sequencing", () => {
     let connected: string | null = null;
     const swapped = Promise.withResolvers<void>();
     const metadata = Promise.withResolvers<void>();
-    vi.mocked(invoke).mockReset().mockImplementation(async (command, args) => {
-      if (command === "open_database") {
-        const { path } = args as { path: string };
-        if (path === "B.db") await swapped.promise;
-        if (path === "missing.db") throw new Error("file missing");
-        connected = path;
-        return [{ name: path, row_count: 1 }];
-      }
-      if (command === "load_view_config") {
-        if (connected === "B.db") await metadata.promise;
-        return { tables: {}, tint: null, label: connected };
-      }
-      if (command === "get_columns") return [{ name: connected, col_type: "TEXT" }];
-      return undefined;
-    });
+    vi.mocked(invoke)
+      .mockReset()
+      .mockImplementation(async (command, args) => {
+        if (command === "open_database") {
+          const { path } = args as { path: string };
+          if (path === "B.db") await swapped.promise;
+          if (path === "missing.db") throw new Error("file missing");
+          connected = path;
+          return [{ name: path, row_count: 1 }];
+        }
+        if (command === "load_view_config") {
+          if (connected === "B.db") await metadata.promise;
+          return { tables: {}, tint: null, label: connected };
+        }
+        if (command === "get_columns") return [{ name: connected, col_type: "TEXT" }];
+        return undefined;
+      });
     await openDatabase("A.db");
     const generation = appState.dbOpenGeneration;
     const openingB = openDatabase("B.db");
@@ -165,12 +177,14 @@ describe("database open sequencing", () => {
   });
 
   it("retires the old session even if loading settings and cleanup both fail", async () => {
-    vi.mocked(invoke).mockReset().mockImplementation(async command => {
-      if (command === "open_database") return [{ name: "new_table", row_count: 1 }];
-      if (command === "load_view_config") throw new Error("settings failed");
-      if (command === "close_database") throw new Error("cleanup failed");
-      return undefined;
-    });
+    vi.mocked(invoke)
+      .mockReset()
+      .mockImplementation(async (command) => {
+        if (command === "open_database") return [{ name: "new_table", row_count: 1 }];
+        if (command === "load_view_config") throw new Error("settings failed");
+        if (command === "close_database") throw new Error("cleanup failed");
+        return undefined;
+      });
     appState.dbPath = "A.db";
     const generation = appState.dbOpenGeneration;
     await openDatabase("B.db");
@@ -197,7 +211,16 @@ describe("database open sequencing", () => {
         return Promise.resolve({ tables: {}, tint: null, label: null });
       }
       if (command === "get_columns") {
-        return Promise.resolve([{ cid: 0, name: "b_col", col_type: "TEXT", notnull: false, default_value: null, pk: false }]);
+        return Promise.resolve([
+          {
+            cid: 0,
+            name: "b_col",
+            col_type: "TEXT",
+            notnull: false,
+            default_value: null,
+            pk: false,
+          },
+        ]);
       }
       return Promise.resolve(undefined);
     });
@@ -223,7 +246,8 @@ describe("database open generation", () => {
     vi.mocked(invoke).mockReset();
     vi.mocked(invoke).mockImplementation((command) => {
       if (command === "open_database") return Promise.resolve([{ name: "t", row_count: 1 }]);
-      if (command === "load_view_config") return Promise.resolve({ tables: {}, tint: null, label: null });
+      if (command === "load_view_config")
+        return Promise.resolve({ tables: {}, tint: null, label: null });
       if (command === "get_columns") return Promise.resolve([]);
       return Promise.resolve(undefined);
     });
@@ -256,7 +280,8 @@ describe("view-config save sequencing", () => {
     vi.mocked(invoke).mockReset();
     vi.mocked(invoke).mockImplementation((command, args) => {
       calls.push({ command, args: (args ?? {}) as Record<string, unknown> });
-      if (command === "view_config_identity") return Promise.resolve(String((args as {path: string}).path).replace("junction/", ""));
+      if (command === "view_config_identity")
+        return Promise.resolve(String((args as { path: string }).path).replace("junction/", ""));
       if (command === "save_view_config") {
         return new Promise<void>((resolve) => gates.push(() => resolve()));
       }
@@ -333,12 +358,16 @@ describe("view-config save sequencing", () => {
     const save = saveViewConfig();
     await vi.waitFor(() => expect(saves()).toHaveLength(1));
     const reopen = openDatabase("junction/same.db");
-    await vi.waitFor(() => expect(calls.filter(c => c.command === "open_database")).toHaveLength(2));
-    expect(calls.filter(c => c.command === "load_view_config")).toHaveLength(1);
+    await vi.waitFor(() =>
+      expect(calls.filter((c) => c.command === "open_database")).toHaveLength(2),
+    );
+    expect(calls.filter((c) => c.command === "load_view_config")).toHaveLength(1);
     gates[0]();
     await Promise.all([save, reopen]);
-    expect(calls.filter(c => c.command === "load_view_config")).toHaveLength(2);
-    expect(calls.filter(c => c.command === "load_view_config").at(-1)?.args.identity).toBe("same.db");
+    expect(calls.filter((c) => c.command === "load_view_config")).toHaveLength(2);
+    expect(calls.filter((c) => c.command === "load_view_config").at(-1)?.args.identity).toBe(
+      "same.db",
+    );
     const saveViaAlias = saveViewConfig();
     await vi.waitFor(() => expect(saves()).toHaveLength(2));
     expect(saves()[1].args).toMatchObject({ path: "junction/same.db", identity: "same.db" });

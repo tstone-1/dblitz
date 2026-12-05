@@ -69,30 +69,48 @@ describe("release preflight", () => {
   });
 
   for (const [label, mutate] of [
-    ["package.json", (f: ReturnType<typeof consistentFiles>) => {
-      f.packageJson = JSON.stringify({ name: "dblitz", version: "26.8.1" });
-    }],
-    ["package-lock.json top level", (f: ReturnType<typeof consistentFiles>) => {
-      const lock = JSON.parse(f.packageLock);
-      lock.version = "26.8.1";
-      f.packageLock = JSON.stringify(lock);
-    }],
-    ['package-lock.json packages[""]', (f: ReturnType<typeof consistentFiles>) => {
-      const lock = JSON.parse(f.packageLock);
-      lock.packages[""].version = "26.8.1";
-      f.packageLock = JSON.stringify(lock);
-    }],
-    ["Cargo.toml", (f: ReturnType<typeof consistentFiles>) => {
-      f.cargoToml = f.cargoToml.replace('version = "26.8.2"', 'version = "26.8.1"');
-    }],
-    ["tauri.conf.json", (f: ReturnType<typeof consistentFiles>) => {
-      f.tauriConf = JSON.stringify({ productName: "dblitz", version: "26.8.1" });
-    }],
-    ["Cargo.lock", (f: ReturnType<typeof consistentFiles>) => {
-      // The exact drift this was added for: `cargo check` not run after the
-      // Cargo.toml bump, so the committed lock still names the old version.
-      f.cargoLock = f.cargoLock.replace('version = "26.8.2"', 'version = "26.8.1"');
-    }],
+    [
+      "package.json",
+      (f: ReturnType<typeof consistentFiles>) => {
+        f.packageJson = JSON.stringify({ name: "dblitz", version: "26.8.1" });
+      },
+    ],
+    [
+      "package-lock.json top level",
+      (f: ReturnType<typeof consistentFiles>) => {
+        const lock = JSON.parse(f.packageLock);
+        lock.version = "26.8.1";
+        f.packageLock = JSON.stringify(lock);
+      },
+    ],
+    [
+      'package-lock.json packages[""]',
+      (f: ReturnType<typeof consistentFiles>) => {
+        const lock = JSON.parse(f.packageLock);
+        lock.packages[""].version = "26.8.1";
+        f.packageLock = JSON.stringify(lock);
+      },
+    ],
+    [
+      "Cargo.toml",
+      (f: ReturnType<typeof consistentFiles>) => {
+        f.cargoToml = f.cargoToml.replace('version = "26.8.2"', 'version = "26.8.1"');
+      },
+    ],
+    [
+      "tauri.conf.json",
+      (f: ReturnType<typeof consistentFiles>) => {
+        f.tauriConf = JSON.stringify({ productName: "dblitz", version: "26.8.1" });
+      },
+    ],
+    [
+      "Cargo.lock",
+      (f: ReturnType<typeof consistentFiles>) => {
+        // The exact drift this was added for: `cargo check` not run after the
+        // Cargo.toml bump, so the committed lock still names the old version.
+        f.cargoLock = f.cargoLock.replace('version = "26.8.2"', 'version = "26.8.1"');
+      },
+    ],
   ] as const) {
     it(`rejects a tag when only ${label} lags behind`, () => {
       // One file at a time: a check that only looked at package.json would pass
@@ -113,21 +131,34 @@ describe("release preflight", () => {
 
   it("rejects a dated section with no notes before the next release", () => {
     const files = consistentFiles("26.8.2");
-    files.changelog = "## [26.8.2] - 2026-08-23\n\n### Fixed\n\n## [26.8.1] - 2026-08-22\n- Old note\n";
-    expect(checkReleaseContract({ tag: "v26.8.2", ...files })).toContain("CHANGELOG.md has no release notes for 26.8.2.");
+    files.changelog =
+      "## [26.8.2] - 2026-08-23\n\n### Fixed\n\n## [26.8.1] - 2026-08-22\n- Old note\n";
+    expect(checkReleaseContract({ tag: "v26.8.2", ...files })).toContain(
+      "CHANGELOG.md has no release notes for 26.8.2.",
+    );
   });
 
   it("rejects a version with no changelog entry at all", () => {
     const files = consistentFiles("26.8.2");
     files.changelog = "# Changelog\n\n## [26.8.1] - 2026-08-23\n";
     expect(checkReleaseContract({ tag: "v26.8.2", ...files }).join("\n")).toContain(
-      "no \"## [26.8.2] - <date>\" heading",
+      'no "## [26.8.2] - <date>" heading',
     );
   });
 
   it("rejects a tag that is not CalVer YY.M.MICRO", () => {
-    for (const tag of ["v1.2.3", "26.8.2", "vlatest", "v2026.8.2", "v26.21.0", "v26.00.0", "v26.08.1"]) {
-      expect(checkReleaseContract({ tag, ...consistentFiles(tag.replace(/^v/, "")) })).not.toEqual([]);
+    for (const tag of [
+      "v1.2.3",
+      "26.8.2",
+      "vlatest",
+      "v2026.8.2",
+      "v26.21.0",
+      "v26.00.0",
+      "v26.08.1",
+    ]) {
+      expect(checkReleaseContract({ tag, ...consistentFiles(tag.replace(/^v/, "")) })).not.toEqual(
+        [],
+      );
     }
     expect(checkReleaseContract({ tag: "v26.12.0", ...consistentFiles("26.12.0") })).toEqual([]);
   });
@@ -136,7 +167,7 @@ describe("release preflight", () => {
     // A bare /^version = /m sweep would answer with the dependency below.
     const toml = '[dependencies]\nfoo = { version = "9.9.9" }\n\n[package]\nversion = "26.8.2"\n';
     expect(cargoPackageVersion(toml)).toBe("26.8.2");
-    expect(cargoPackageVersion("[dependencies]\nversion = \"9.9.9\"\n")).toBe(null);
+    expect(cargoPackageVersion('[dependencies]\nversion = "9.9.9"\n')).toBe(null);
   });
 
   it("rejects a Cargo.lock with no entry for the crate at all", () => {
@@ -169,9 +200,7 @@ describe("release preflight", () => {
   it("does not mistake a dependency reference for a package declaration", () => {
     // The fixture's second block lists "dblitz" inside `dependencies = [...]`.
     // Only the real declaration must be read, and only once.
-    expect(cargoLockVersions(consistentFiles("26.8.2").cargoLock, "dblitz")).toEqual([
-      "26.8.2",
-    ]);
+    expect(cargoLockVersions(consistentFiles("26.8.2").cargoLock, "dblitz")).toEqual(["26.8.2"]);
     expect(cargoPackageName('[package]\nname = "dblitz"\nversion = "1.0"\n')).toBe("dblitz");
     expect(cargoPackageName('[dependencies]\nname = "nope"\n')).toBe(null);
   });
@@ -242,7 +271,8 @@ describe("the preflight CLI actually runs from an awkward path", () => {
   it("accepts the repository's own version from the same path", () => {
     // Positive control. Without it the assertion above would still pass if the
     // script had simply become unable to succeed.
-    const version = (JSON.parse(readText(join(root, "package.json"))) as { version: string }).version;
+    const version = (JSON.parse(readText(join(root, "package.json"))) as { version: string })
+      .version;
     const dir = mkdtempSync(join(tmpdir(), "preflight gate "));
     try {
       const run = runCopyIn(dir, `v${version}`, consistentFiles(version).changelog);

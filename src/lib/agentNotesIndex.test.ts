@@ -77,9 +77,11 @@ function indexProblems(index: string, corpus: string): string[] {
   const heads = headings(corpus);
   if (titles.length === 0) problems.push("the index names no entries");
   if (heads.length === 0) problems.push("the corpus has no headings");
-  for (const b of unparsed) problems.push(`index bullet does not parse as \`- *Title* — hook\`: ${b}`);
+  for (const b of unparsed)
+    problems.push(`index bullet does not parse as \`- *Title* — hook\`: ${b}`);
   for (const b of indexBullets(index)) {
-    if (b.length > INDEX_MAX_CHARS) problems.push(`index bullet is ${b.length} chars: ${b.slice(0, 80)}`);
+    if (b.length > INDEX_MAX_CHARS)
+      problems.push(`index bullet is ${b.length} chars: ${b.slice(0, 80)}`);
   }
 
   const reached = new Set<Heading>();
@@ -154,7 +156,9 @@ describe("AGENTS.md index of docs/agent-notes.md", () => {
 
   it("fails an ambiguous title and an over-long bullet", () => {
     const twoNodes = corpus + "\n### Node is pinned to 26 on CI\n\nbody\n";
-    expect(indexProblems(index, twoNodes)).toContain("index title matches 2 headings: Node is pinned to 26");
+    expect(indexProblems(index, twoNodes)).toContain(
+      "index title matches 2 headings: Node is pinned to 26",
+    );
     const long = index + `- *Other entry* — ${"x".repeat(INDEX_MAX_CHARS)}\n`;
     expect(indexProblems(long, corpus).some((p) => p.startsWith("index bullet is "))).toBe(true);
   });

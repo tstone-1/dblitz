@@ -126,10 +126,9 @@ export function checkReleaseContract(input) {
 
   // The release notes point readers at CHANGELOG.md, so a heading still marked
   // Unreleased publishes a release that documents itself as unreleased.
-  const heading = new RegExp(
-    `^## \\[${version.replace(/\./g, "\\.")}\\] - (.+)$`,
-    "m",
-  ).exec(input.changelog);
+  const heading = new RegExp(`^## \\[${version.replace(/\./g, "\\.")}\\] - (.+)$`, "m").exec(
+    input.changelog,
+  );
   if (!heading) {
     failures.push(`CHANGELOG.md has no "## [${version}] - <date>" heading.`);
   } else if (!/^\d{4}-\d{2}-\d{2}$/.test(heading[1].trim())) {
@@ -138,7 +137,7 @@ export function checkReleaseContract(input) {
     );
   } else {
     const body = input.changelog.slice(heading.index + heading[0].length).split(/^##\s/m, 1)[0];
-    if (!body.split(/\r?\n/).some(line => /^(?!#)\S/.test(line.trim()))) {
+    if (!body.split(/\r?\n/).some((line) => /^(?!#)\S/.test(line.trim()))) {
       failures.push(`CHANGELOG.md has no release notes for ${version}.`);
     }
   }
@@ -272,10 +271,7 @@ export function isMainModule(meta = import.meta) {
   if (typeof meta.main === "boolean") return meta.main;
   if (!process.argv[1]) return false;
   try {
-    return (
-      realpathSync(process.argv[1]) ===
-      realpathSync(fileURLToPath(meta.url))
-    );
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(meta.url));
   } catch {
     return false;
   }
@@ -302,5 +298,7 @@ if (isMainModule()) {
     console.error("\nNo release was created. Fix the version files (or the tag) and retag.");
     process.exit(1);
   }
-  console.log(`[OK] Release preflight: ${tag} matches every version file and a dated changelog entry.`);
+  console.log(
+    `[OK] Release preflight: ${tag} matches every version file and a dated changelog entry.`,
+  );
 }

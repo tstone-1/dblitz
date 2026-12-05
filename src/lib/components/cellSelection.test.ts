@@ -94,13 +94,19 @@ describe("createCellSelection", () => {
     expect(selection.isSelected(0, 0)).toBe(true);
 
     // Right-click inside the block: selection is preserved.
-    const insideResult = selection.handleContextMenu(makeCellEvent(1, { clientX: 10, clientY: 20 }), 1);
+    const insideResult = selection.handleContextMenu(
+      makeCellEvent(1, { clientX: 10, clientY: 20 }),
+      1,
+    );
     expect(insideResult).toEqual({ x: 10, y: 20 });
     expect(selection.isSelected(0, 0)).toBe(true);
     expect(selection.isSelected(1, 1)).toBe(true);
 
     // Right-click outside the block: collapses the selection to the clicked cell.
-    const outsideResult = selection.handleContextMenu(makeCellEvent(5, { clientX: 30, clientY: 40 }), 5);
+    const outsideResult = selection.handleContextMenu(
+      makeCellEvent(5, { clientX: 30, clientY: 40 }),
+      5,
+    );
     expect(outsideResult).toEqual({ x: 30, y: 40 });
     expect(selection.isSelected(0, 0)).toBe(false);
     expect(selection.isSelected(5, 5)).toBe(true);
@@ -179,7 +185,14 @@ describe("rowSelected / colSelected (crosshair)", () => {
     const selection = createCellSelection();
     selection.onCellMouseDown(makeCellEvent(3), 5);
 
-    expect([0, 1, 2, 3, 4, 5].map(selection.colSelected)).toEqual([false, false, false, true, false, false]);
+    expect([0, 1, 2, 3, 4, 5].map(selection.colSelected)).toEqual([
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
     expect([3, 4, 5, 6].map(selection.rowSelected)).toEqual([false, false, true, false]);
   });
 
@@ -188,8 +201,23 @@ describe("rowSelected / colSelected (crosshair)", () => {
     selection.setSelection({ row: 1, col: 0 }, { row: 2, col: 1 });
     selection.onCellMouseDown(makeCellEvent(4, { ctrlKey: true }), 6);
 
-    expect([0, 1, 2, 3, 4, 5].map(selection.colSelected)).toEqual([true, true, false, false, true, false]);
-    expect([0, 1, 2, 3, 5, 6, 7].map(selection.rowSelected)).toEqual([false, true, true, false, false, true, false]);
+    expect([0, 1, 2, 3, 4, 5].map(selection.colSelected)).toEqual([
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
+    expect([0, 1, 2, 3, 5, 6, 7].map(selection.rowSelected)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
   });
 
   it("marks nothing without a selection", () => {

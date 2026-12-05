@@ -4,9 +4,7 @@ import { pinToggleLabel } from "./pinLabel";
 describe("pinToggleLabel", () => {
   it("labels the three states for a column filter", () => {
     expect(pinToggleLabel("pinned", "filter")).toBe("Unpin filter");
-    expect(pinToggleLabel("modified", "filter")).toBe(
-      "Re-pin filter (save current value)",
-    );
+    expect(pinToggleLabel("modified", "filter")).toBe("Re-pin filter (save current value)");
     expect(pinToggleLabel("none", "filter")).toBe("Pin filter (save as default)");
   });
 
@@ -15,8 +13,6 @@ describe("pinToggleLabel", () => {
     expect(pinToggleLabel("modified", "global filter")).toBe(
       "Re-pin global filter (save current value)",
     );
-    expect(pinToggleLabel("none", "global filter")).toBe(
-      "Pin global filter (save as default)",
-    );
+    expect(pinToggleLabel("none", "global filter")).toBe("Pin global filter (save as default)");
   });
 });

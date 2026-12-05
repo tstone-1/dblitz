@@ -61,7 +61,10 @@ export async function buildSelectionData({
     if (isSelected) {
       let rowHasCell = false;
       for (let c = selection.c0; c <= selection.c1; c++) {
-        if (isSelected(r, c)) { rowHasCell = true; break; }
+        if (isSelected(r, c)) {
+          rowHasCell = true;
+          break;
+        }
       }
       if (!rowHasCell) continue;
     }
@@ -69,7 +72,9 @@ export async function buildSelectionData({
     const row = materialized ? materialized[r - selection.r0] : getRow(r);
     if (!row) {
       if (!getRows) {
-        throw new Error("Selection contains unavailable rows and no row materializer was provided.");
+        throw new Error(
+          "Selection contains unavailable rows and no row materializer was provided.",
+        );
       }
       throw new Error("Selection contains rows that could not be loaded.");
     }
@@ -94,9 +99,6 @@ export async function buildSelectionData({
  * known type maps to `""`, which downstream export treats as "no declared
  * type" rather than guessing one.
  */
-export function selectionColumnTypes(
-  columnIndices: number[],
-  allTypes: string[],
-): string[] {
+export function selectionColumnTypes(columnIndices: number[], allTypes: string[]): string[] {
   return columnIndices.map((idx) => allTypes[idx] ?? "");
 }

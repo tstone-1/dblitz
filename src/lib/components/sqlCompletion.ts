@@ -55,12 +55,21 @@ const IDENT = String.raw`(?:"(?:[^"]|"")+"|\[[^\]]+\]|` + "`[^`]+`" + String.raw
 
 // Use the editor dialects' keyword sets for schema suggestions. Clock and
 // session expressions can execute successfully when an identifier is left bare.
-const RESERVED = new Set([
-  ...(SQLite.spec.keywords ?? "").split(/\s+/),
-  ...(PostgreSQL.spec.keywords ?? "").split(/\s+/),
-  "current_date", "current_time", "current_timestamp", "current_catalog",
-  "current_schema", "current_user", "session_user", "localtime", "localtimestamp",
-].map(word => word.toLowerCase()));
+const RESERVED = new Set(
+  [
+    ...(SQLite.spec.keywords ?? "").split(/\s+/),
+    ...(PostgreSQL.spec.keywords ?? "").split(/\s+/),
+    "current_date",
+    "current_time",
+    "current_timestamp",
+    "current_catalog",
+    "current_schema",
+    "current_user",
+    "session_user",
+    "localtime",
+    "localtimestamp",
+  ].map((word) => word.toLowerCase()),
+);
 
 /** `name` as it must be written in SQL: bare when that is unambiguous,
  *  double-quoted (with `"` doubled) otherwise. */
@@ -89,22 +98,35 @@ export function unquoteIdent(token: string): string {
  * must tell a literal from whitespace: trimming a statement with literals
  * masked as spaces cut `WHERE name = 'x'` down to `WHERE name =`.
  */
-export function maskLiteralsAndComments(text: string, literalFill = " ", maskIdentifiers = false, engine: SqlEngine = "sqlite"): string {
+export function maskLiteralsAndComments(
+  text: string,
+  literalFill = " ",
+  maskIdentifiers = false,
+  engine: SqlEngine = "sqlite",
+): string {
   let out = "";
   let i = 0;
   while (i < text.length) {
     const c = text[i];
-    const dollar = engine === "duckdb" && c === "$" && !/[\w$]/.test(text[i - 1] ?? "")
-      ? /^\$(?:[a-zA-Z_][\w]*)?\$/.exec(text.slice(i))?.[0] : undefined;
+    const dollar =
+      engine === "duckdb" && c === "$" && !/[\w$]/.test(text[i - 1] ?? "")
+        ? /^\$(?:[a-zA-Z_][\w]*)?\$/.exec(text.slice(i))?.[0]
+        : undefined;
     if (dollar) {
       const close = text.indexOf(dollar, i + dollar.length);
       const end = close < 0 ? text.length : close + dollar.length;
       out += text.slice(i, end).replace(/[^\n]/g, literalFill);
       i = end;
-    } else if (c === "'" || (maskIdentifiers && (c === '"' || (engine === "sqlite" && (c === '`' || c === "["))))) {
+    } else if (
+      c === "'" ||
+      (maskIdentifiers && (c === '"' || (engine === "sqlite" && (c === "`" || c === "["))))
+    ) {
       const endQuote = c === "[" ? "]" : c;
-      const escapes = engine === "duckdb" && c === "'" && /[eE]/.test(text[i - 1] ?? "")
-        && !/[\w$]/.test(text[i - 2] ?? "");
+      const escapes =
+        engine === "duckdb" &&
+        c === "'" &&
+        /[eE]/.test(text[i - 1] ?? "") &&
+        !/[\w$]/.test(text[i - 2] ?? "");
       let j = i + 1;
       while (j < text.length) {
         if (escapes && text[j] === "\\") j += 2;
@@ -146,7 +168,11 @@ export function maskLiteralsAndComments(text: string, literalFill = " ", maskIde
 
 /** The statement around `pos`: between the nearest `;` on either side that is
  *  not inside a literal or comment. */
-export function statementBounds(text: string, pos: number, engine: SqlEngine = "sqlite"): { from: number; to: number } {
+export function statementBounds(
+  text: string,
+  pos: number,
+  engine: SqlEngine = "sqlite",
+): { from: number; to: number } {
   const masked = maskLiteralsAndComments(text, "x", true, engine);
   const before = masked.lastIndexOf(";", pos - 1);
   const after = masked.indexOf(";", pos);
@@ -155,7 +181,10 @@ export function statementBounds(text: string, pos: number, engine: SqlEngine = "
 
 /** Every statement in `text` that holds more than whitespace and comments, as
  *  ranges without the `;` and without surrounding whitespace or comments. */
-export function statementRanges(text: string, engine: SqlEngine = "sqlite"): { from: number; to: number }[] {
+export function statementRanges(
+  text: string,
+  engine: SqlEngine = "sqlite",
+): { from: number; to: number }[] {
   const masked = maskLiteralsAndComments(text, "x", true, engine);
   const out: { from: number; to: number }[] = [];
   let start = 0;
@@ -181,7 +210,11 @@ export function statementRanges(text: string, engine: SqlEngine = "sqlite"): { f
  * `SELECT 1;` leaves the cursor after the `;`), otherwise the next one, and
  * after the last statement the last one.
  */
-export function statementAtCursor(text: string, pos: number, engine: SqlEngine = "sqlite"): { from: number; to: number } | null {
+export function statementAtCursor(
+  text: string,
+  pos: number,
+  engine: SqlEngine = "sqlite",
+): { from: number; to: number } | null {
   const ranges = statementRanges(text, engine);
   if (ranges.length <= 1) return null;
   const inside = ranges.find((r) => r.from <= pos && pos <= r.to);
@@ -205,7 +238,8 @@ export function tablesInStatement(statement: string, tables: string[]): string[]
   return tables.filter((t) => named.has(t.toLowerCase()));
 }
 
-const CLAUSE_WORDS = "where|join|left|right|inner|outer|full|cross|natural|on|using|group|order|having|limit|offset|union|except|intersect|window|qualify|as|set";
+const CLAUSE_WORDS =
+  "where|join|left|right|inner|outer|full|cross|natural|on|using|group|order|having|limit|offset|union|except|intersect|window|qualify|as|set";
 
 /**
  * Lower-cased qualifier -> table, for every table named after FROM, JOIN or a
@@ -217,7 +251,10 @@ export function qualifiersInStatement(statement: string, tables: string[]): Map<
   const out = new Map<string, string>();
   const masked = maskLiteralsAndComments(statement);
   const alias = String.raw`(?!(?:${CLAUSE_WORDS})(?![\w$]))(${IDENT})`;
-  const re = new RegExp(String.raw`(?:\bfrom\b|\bjoin\b|,)\s*(${IDENT})(?:\s+(?:as\s+)?${alias})?`, "gi");
+  const re = new RegExp(
+    String.raw`(?:\bfrom\b|\bjoin\b|,)\s*(${IDENT})(?:\s+(?:as\s+)?${alias})?`,
+    "gi",
+  );
   for (const m of masked.matchAll(re)) {
     const table = byLower.get(unquoteIdent(m[1]).toLowerCase());
     if (!table) continue;
@@ -247,16 +284,62 @@ export function completionKindAt(statementBefore: string): CompletionKind {
 }
 
 const KEYWORDS_COMMON = [
-  "SELECT", "FROM", "WHERE", "GROUP BY", "ORDER BY", "HAVING", "LIMIT", "OFFSET",
-  "JOIN", "LEFT JOIN", "INNER JOIN", "CROSS JOIN", "ON", "USING", "AS", "DISTINCT",
-  "AND", "OR", "NOT", "IN", "IS NULL", "IS NOT NULL", "LIKE", "BETWEEN",
-  "CASE", "WHEN", "THEN", "ELSE", "END", "ASC", "DESC", "NULLS FIRST", "NULLS LAST",
-  "UNION", "UNION ALL", "EXCEPT", "INTERSECT", "WITH", "RECURSIVE", "EXISTS", "CAST",
-  "OVER", "PARTITION BY",
+  "SELECT",
+  "FROM",
+  "WHERE",
+  "GROUP BY",
+  "ORDER BY",
+  "HAVING",
+  "LIMIT",
+  "OFFSET",
+  "JOIN",
+  "LEFT JOIN",
+  "INNER JOIN",
+  "CROSS JOIN",
+  "ON",
+  "USING",
+  "AS",
+  "DISTINCT",
+  "AND",
+  "OR",
+  "NOT",
+  "IN",
+  "IS NULL",
+  "IS NOT NULL",
+  "LIKE",
+  "BETWEEN",
+  "CASE",
+  "WHEN",
+  "THEN",
+  "ELSE",
+  "END",
+  "ASC",
+  "DESC",
+  "NULLS FIRST",
+  "NULLS LAST",
+  "UNION",
+  "UNION ALL",
+  "EXCEPT",
+  "INTERSECT",
+  "WITH",
+  "RECURSIVE",
+  "EXISTS",
+  "CAST",
+  "OVER",
+  "PARTITION BY",
 ];
 const KEYWORDS_ENGINE: Record<SqlEngine, string[]> = {
   sqlite: ["GLOB", "COLLATE NOCASE", "EXPLAIN QUERY PLAN"],
-  duckdb: ["ILIKE", "QUALIFY", "EXCLUDE", "GROUP BY ALL", "ORDER BY ALL", "TRY_CAST", "DESCRIBE", "SUMMARIZE"],
+  duckdb: [
+    "ILIKE",
+    "QUALIFY",
+    "EXCLUDE",
+    "GROUP BY ALL",
+    "ORDER BY ALL",
+    "TRY_CAST",
+    "DESCRIBE",
+    "SUMMARIZE",
+  ],
 };
 const START_KEYWORDS: Record<SqlEngine, string[]> = {
   sqlite: ["SELECT", "WITH", "EXPLAIN QUERY PLAN"],
@@ -302,7 +385,12 @@ function tableOptions(schema: SqlSchema, boost: number): Completion[] {
 
 /** One option per distinct column name across `tables`. `detail` carries the
  *  type when the name belongs to one table, the table names otherwise. */
-function columnOptions(schema: SqlSchema, tables: string[], boost: number, skip?: Set<string>): Completion[] {
+function columnOptions(
+  schema: SqlSchema,
+  tables: string[],
+  boost: number,
+  skip?: Set<string>,
+): Completion[] {
   const owners = new Map<string, string[]>();
   for (const t of tables) {
     for (const c of schema.columns[t] ?? []) {
@@ -338,7 +426,11 @@ function functionOptions(engine: SqlEngine, boost: number): Completion[] {
 
 /** The options for one completion request; the source below supplies the
  *  kind and the statement. */
-export function buildOptions(kind: CompletionKind, schema: SqlSchema, statement: string): Completion[] {
+export function buildOptions(
+  kind: CompletionKind,
+  schema: SqlSchema,
+  statement: string,
+): Completion[] {
   const engine = schema.engine;
   const tables = Object.keys(schema.columns);
   if (kind === "start") {
@@ -371,7 +463,11 @@ export function buildOptions(kind: CompletionKind, schema: SqlSchema, statement:
 }
 
 /** Columns of the table a qualifier (`users.` or the alias `u.`) refers to. */
-export function qualifiedColumnOptions(schema: SqlSchema, statement: string, qualifier: string): Completion[] | null {
+export function qualifiedColumnOptions(
+  schema: SqlSchema,
+  statement: string,
+  qualifier: string,
+): Completion[] | null {
   const table = qualifiersInStatement(statement, Object.keys(schema.columns)).get(
     unquoteIdent(qualifier).toLowerCase(),
   );

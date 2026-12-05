@@ -64,9 +64,7 @@ describe("grid geometry helpers", () => {
   });
 
   it("builds grid template tracks from persisted widths and defaults", () => {
-    expect(buildGridTemplate(["id", "name"], { id: 120 })).toBe(
-      "60px 120px minmax(80px, 1fr)",
-    );
+    expect(buildGridTemplate(["id", "name"], { id: 120 })).toBe("60px 120px minmax(80px, 1fr)");
   });
 
   it("compresses virtual spacer height while preserving row mapping", () => {
@@ -79,9 +77,9 @@ describe("grid geometry helpers", () => {
     expect(geometry.spacerHeight).toBe(20_000_000);
     expect(geometry.scale).toBe(6.5);
     expect(virtualScrollTopToDataScroll(0, geometry, 600)).toBe(0);
-    expect(
-      virtualScrollTopToDataScroll(geometry.spacerHeight - 600, geometry, 600),
-    ).toBe(geometry.naturalHeight - 600);
+    expect(virtualScrollTopToDataScroll(geometry.spacerHeight - 600, geometry, 600)).toBe(
+      geometry.naturalHeight - 600,
+    );
   });
 
   it("renders the visible window at true row height even when the spacer is compressed", () => {
@@ -139,36 +137,69 @@ describe("scrollTopToRevealRow", () => {
 
   // Where the row lands below the sticky header at a given scrollTop, using
   // the same mapping the grid renders with.
-  function rowTopBelowHeader(row: number, scrollTop: number, geometry: ReturnType<typeof virtualScrollGeometry>) {
+  function rowTopBelowHeader(
+    row: number,
+    scrollTop: number,
+    geometry: ReturnType<typeof virtualScrollGeometry>,
+  ) {
     return row * rowHeight - virtualScrollTopToDataScroll(scrollTop, geometry, visibleHeight);
   }
 
-  function reveal(row: number, scrollTop: number, geometry: ReturnType<typeof virtualScrollGeometry>) {
-    return scrollTopToRevealRow({ row, rowHeight, geometry, viewportHeight, stickyHeight, scrollTop });
+  function reveal(
+    row: number,
+    scrollTop: number,
+    geometry: ReturnType<typeof virtualScrollGeometry>,
+  ) {
+    return scrollTopToRevealRow({
+      row,
+      rowHeight,
+      geometry,
+      viewportHeight,
+      stickyHeight,
+      scrollTop,
+    });
   }
 
-  it.each([26, 54])("renders the last row at the real scrollbar limit with a %i px header", (header) => {
-    const rowCount = 100_000_000;
-    const geometry = virtualScrollGeometry({ rowCount, rowHeight, maxSpacerHeight: 20_000_000 });
-    const maxScroll = geometry.spacerHeight + header - viewportHeight;
-    const usableHeight = viewportHeight - header;
-    const dataScroll = virtualScrollTopToDataScroll(maxScroll, geometry, usableHeight);
-    const range = visibleRowIndices({
-      rowCount, rowHeight, scrollTop: dataScroll, viewportHeight, stickyHeight: header, overscan: 4,
-    });
-    expect(range.at(-1)).toBe(rowCount - 1);
-    const bottom = rowIndexToVirtualTop(rowCount - 1, rowHeight, geometry, usableHeight, maxScroll) + rowHeight;
-    expect(bottom).toBeCloseTo(geometry.spacerHeight);
-  });
+  it.each([26, 54])(
+    "renders the last row at the real scrollbar limit with a %i px header",
+    (header) => {
+      const rowCount = 100_000_000;
+      const geometry = virtualScrollGeometry({ rowCount, rowHeight, maxSpacerHeight: 20_000_000 });
+      const maxScroll = geometry.spacerHeight + header - viewportHeight;
+      const usableHeight = viewportHeight - header;
+      const dataScroll = virtualScrollTopToDataScroll(maxScroll, geometry, usableHeight);
+      const range = visibleRowIndices({
+        rowCount,
+        rowHeight,
+        scrollTop: dataScroll,
+        viewportHeight,
+        stickyHeight: header,
+        overscan: 4,
+      });
+      expect(range.at(-1)).toBe(rowCount - 1);
+      const bottom =
+        rowIndexToVirtualTop(rowCount - 1, rowHeight, geometry, usableHeight, maxScroll) +
+        rowHeight;
+      expect(bottom).toBeCloseTo(geometry.spacerHeight);
+    },
+  );
 
   it("leaves the scroll position alone when the row is already fully visible", () => {
-    const geometry = virtualScrollGeometry({ rowCount: 1000, rowHeight, maxSpacerHeight: 20_000_000 });
+    const geometry = virtualScrollGeometry({
+      rowCount: 1000,
+      rowHeight,
+      maxSpacerHeight: 20_000_000,
+    });
     expect(reveal(0, 0, geometry)).toBeNull();
     expect(reveal(Math.floor(visibleHeight / rowHeight) - 1, 0, geometry)).toBeNull();
   });
 
   it("scrolls to a row below the viewport, and to one above it", () => {
-    const geometry = virtualScrollGeometry({ rowCount: 1000, rowHeight, maxSpacerHeight: 20_000_000 });
+    const geometry = virtualScrollGeometry({
+      rowCount: 1000,
+      rowHeight,
+      maxSpacerHeight: 20_000_000,
+    });
     const down = reveal(500, 0, geometry);
     expect(down).not.toBeNull();
     const top = rowTopBelowHeader(500, down!, geometry);
@@ -186,7 +217,8 @@ describe("scrollTopToRevealRow", () => {
     it(`lands every sampled row fully inside the viewport with ${rowCount.toLocaleString()} rows`, () => {
       const geometry = virtualScrollGeometry({ rowCount, rowHeight, maxSpacerHeight: 20_000_000 });
       const samples = [0, 1, 2, 17, rowCount >> 1, rowCount - 3, rowCount - 2, rowCount - 1];
-      for (let i = 0; i < 200; i++) samples.push(Math.floor((rowCount - 1) * ((i * 0.6180339887) % 1)));
+      for (let i = 0; i < 200; i++)
+        samples.push(Math.floor((rowCount - 1) * ((i * 0.6180339887) % 1)));
       for (const row of samples) {
         const scrollTop = reveal(row, 0, geometry) ?? 0;
         const top = rowTopBelowHeader(row, scrollTop, geometry);

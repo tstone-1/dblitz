@@ -25,8 +25,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
  * "Installing…" after the fact.
  */
 export type DownloadEvent =
-  | { kind: "progress"; downloaded: number; total: number | null }
-  | { kind: "installing" };
+  { kind: "progress"; downloaded: number; total: number | null } | { kind: "installing" };
 
 /**
  * What the UI needs from a pending update. The plugin's own `Update` object owns

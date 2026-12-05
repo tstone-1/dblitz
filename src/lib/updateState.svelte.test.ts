@@ -100,18 +100,21 @@ describe("UpdateState.check", () => {
     expect(state.showBar).toBe(true);
   });
 
-  it.each(["replacement", "current", "failure"])("closes the old offer on a %s recheck", async outcome => {
-    const state = new UpdateState();
-    const old = pending();
-    const next = pending("26.9.0");
-    checkMock.mockResolvedValueOnce(old);
-    await state.check("manual");
-    if (outcome === "failure") checkMock.mockRejectedValueOnce(new Error("offline"));
-    else checkMock.mockResolvedValueOnce(outcome === "replacement" ? next : null);
-    await state.check("manual");
-    expect(old.close).toHaveBeenCalledOnce();
-    expect(next.close).not.toHaveBeenCalled();
-  });
+  it.each(["replacement", "current", "failure"])(
+    "closes the old offer on a %s recheck",
+    async (outcome) => {
+      const state = new UpdateState();
+      const old = pending();
+      const next = pending("26.9.0");
+      checkMock.mockResolvedValueOnce(old);
+      await state.check("manual");
+      if (outcome === "failure") checkMock.mockRejectedValueOnce(new Error("offline"));
+      else checkMock.mockResolvedValueOnce(outcome === "replacement" ? next : null);
+      await state.check("manual");
+      expect(old.close).toHaveBeenCalledOnce();
+      expect(next.close).not.toHaveBeenCalled();
+    },
+  );
 
   it("ignores a second check while one is in flight", async () => {
     let release: (value: null) => void = () => {};
@@ -145,7 +148,12 @@ describe("UpdateState.check", () => {
 describe("UpdateState.installAndRestart", () => {
   async function installedState() {
     const state = new UpdateState();
-    statusMock.mockResolvedValue({ previousVersion: null, currentVersion: "26.7.0", updated: false, selfUpdateSupported: true });
+    statusMock.mockResolvedValue({
+      previousVersion: null,
+      currentVersion: "26.7.0",
+      updated: false,
+      selfUpdateSupported: true,
+    });
     await state.loadStatus();
     return state;
   }
@@ -259,9 +267,11 @@ describe("UpdateState.installAndRestart", () => {
 });
 
 describe("UpdateState.scheduleStartupCheck", () => {
-  beforeEach(() => { getPrefMock.mockResolvedValue(true); });
+  beforeEach(() => {
+    getPrefMock.mockResolvedValue(true);
+  });
 
-  it.each([false, true])("waits for a delayed preference of %s", async enabled => {
+  it.each([false, true])("waits for a delayed preference of %s", async (enabled) => {
     vi.useFakeTimers();
     const preference = Promise.withResolvers<boolean>();
     getPrefMock.mockReturnValue(preference.promise);
@@ -432,25 +442,30 @@ describe("UpdateState startup preference", () => {
     expect(state.checkAtStartup).toBe(false);
   });
 
-  it.each([true, false])("recovers the stored setting after queued writes (first fails: %s)", async firstFails => {
-    let stored = true;
-    const first = Promise.withResolvers<void>();
-    setPrefMock.mockImplementationOnce(async enabled => {
-      await first.promise;
-      stored = enabled;
-    }).mockRejectedValueOnce(new Error("disk full"));
-    getPrefMock.mockImplementation(async () => stored);
-    const state = new UpdateState();
-    const off = state.setCheckAtStartup(false);
-    const on = state.setCheckAtStartup(true);
-    await Promise.resolve();
-    expect(setPrefMock).toHaveBeenCalledTimes(1);
-    if (firstFails) first.reject(new Error("disk full"));
-    else first.resolve();
-    await Promise.all([off, on]);
-    expect(stored).toBe(firstFails);
-    expect(state.checkAtStartup).toBe(stored);
-  });
+  it.each([true, false])(
+    "recovers the stored setting after queued writes (first fails: %s)",
+    async (firstFails) => {
+      let stored = true;
+      const first = Promise.withResolvers<void>();
+      setPrefMock
+        .mockImplementationOnce(async (enabled) => {
+          await first.promise;
+          stored = enabled;
+        })
+        .mockRejectedValueOnce(new Error("disk full"));
+      getPrefMock.mockImplementation(async () => stored);
+      const state = new UpdateState();
+      const off = state.setCheckAtStartup(false);
+      const on = state.setCheckAtStartup(true);
+      await Promise.resolve();
+      expect(setPrefMock).toHaveBeenCalledTimes(1);
+      if (firstFails) first.reject(new Error("disk full"));
+      else first.resolve();
+      await Promise.all([off, on]);
+      expect(stored).toBe(firstFails);
+      expect(state.checkAtStartup).toBe(stored);
+    },
+  );
 
   it("snaps back when the change can't be persisted", async () => {
     // Otherwise the toggle claims a preference that won't survive a restart.

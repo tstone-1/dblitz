@@ -25,9 +25,7 @@
   // Auto-select the only table for single-table databases — mirrors the
   // same affordance in BrowseData so users don't have to click the lone
   // table just to see its columns.
-  const checkAutoSelect = createAutoSelectFirstTable(
-    (name) => void selectTable(name),
-  );
+  const checkAutoSelect = createAutoSelectFirstTable((name) => void selectTable(name));
 
   // Each close, swap or same-path reopen retires the previous schema.
   const checkDbReset = createDbGenerationReset({
@@ -56,8 +54,12 @@
   // its own guard so they never supersede each other - see sessionOwnedRequest.
   const requestSchema = createSessionOwnedRequest<SchemaEntry[]>({
     getGeneration: () => appState.dbOpenGeneration,
-    publish: (value) => { schema = value; },
-    onError: (message) => { appState.error = message; },
+    publish: (value) => {
+      schema = value;
+    },
+    onError: (message) => {
+      appState.error = message;
+    },
   });
   const requestColumns = createSessionOwnedRequest<ColumnInfo[]>({
     getGeneration: () => appState.dbOpenGeneration,
@@ -98,7 +100,9 @@
 </script>
 
 {#if !appState.dbPath}
-  <div class="empty">Open a SQLite database, or a Parquet, CSV or JSON file, to view its structure.</div>
+  <div class="empty">
+    Open a SQLite database, or a Parquet, CSV or JSON file, to view its structure.
+  </div>
 {:else}
   <div class="structure-layout">
     <div class="toggle-bar">
@@ -135,7 +139,9 @@
               onclick={() => selectTable(table.name)}
             >
               <span class="table-name">{table.name}</span>
-              <span class="row-count">{table.row_count < 0 ? '? rows' : `${table.row_count.toLocaleString()} rows`}</span>
+              <span class="row-count">
+                {table.row_count < 0 ? "? rows" : `${table.row_count.toLocaleString()} rows`}
+              </span>
             </button>
           {/each}
         </div>
@@ -162,10 +168,14 @@
                   <tr>
                     <td class="cid">{col.cid}</td>
                     <td class="col-name">{col.name}</td>
-                    <td><span class="type-badge" style="color: {typeColor(col.col_type)}">{col.col_type || 'ANY'}</span></td>
-                    <td class="center">{col.notnull ? 'YES' : ''}</td>
-                    <td class="default-val">{col.default_value ?? ''}</td>
-                    <td class="center">{col.pk ? 'PK' : ''}</td>
+                    <td>
+                      <span class="type-badge" style="color: {typeColor(col.col_type)}">
+                        {col.col_type || "ANY"}
+                      </span>
+                    </td>
+                    <td class="center">{col.notnull ? "YES" : ""}</td>
+                    <td class="default-val">{col.default_value ?? ""}</td>
+                    <td class="center">{col.pk ? "PK" : ""}</td>
                   </tr>
                 {/each}
               </tbody>
@@ -279,7 +289,7 @@
   }
 
   .type-badge {
-    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-family: "Cascadia Code", "Fira Code", monospace;
     font-size: 12px;
   }
 
@@ -334,7 +344,7 @@
     background: var(--bg-input);
     padding: 8px 12px;
     border-radius: 4px;
-    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-family: "Cascadia Code", "Fira Code", monospace;
     font-size: 12px;
     white-space: pre-wrap;
     word-break: break-all;

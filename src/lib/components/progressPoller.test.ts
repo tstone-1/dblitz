@@ -22,9 +22,7 @@ describe("startProgressPoller", () => {
 
   it("does not start a second request while one is outstanding", async () => {
     let release: (v: number) => void = () => {};
-    const poll = vi.fn(
-      () => new Promise<number | null>((resolve) => (release = resolve)),
-    );
+    const poll = vi.fn(() => new Promise<number | null>((resolve) => (release = resolve)));
     const stop = startProgressPoller(poll, () => {}, 50);
     await vi.advanceTimersByTimeAsync(500);
     expect(poll).toHaveBeenCalledTimes(1);

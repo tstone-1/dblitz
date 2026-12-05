@@ -119,7 +119,11 @@ export function createVirtualRows<S = void>(deps: VirtualRowsDeps<S>) {
   let epoch = 0;
   let cancellation: Promise<void> | null = null;
 
-  const defer = deps.defer ?? ((run: () => void) => { setTimeout(run, 0); });
+  const defer =
+    deps.defer ??
+    ((run: () => void) => {
+      setTimeout(run, 0);
+    });
 
   // How many chunk loads a wide `getVisibleRows` range may have in flight.
   // Four is enough to keep the backend busy while a Ctrl+A copy over a
@@ -180,9 +184,7 @@ export function createVirtualRows<S = void>(deps: VirtualRowsDeps<S>) {
    * copy over 100k rows rebuilt two arrays 100k times.
    */
   function visibleProjector(): (fullRow: Row) => Row {
-    const indices = deps
-      .getVisibleColumns()
-      .map((col) => deps.getColumnIndex(col) ?? 0);
+    const indices = deps.getVisibleColumns().map((col) => deps.getColumnIndex(col) ?? 0);
     return (fullRow) => indices.map((i) => fullRow[i] ?? null);
   }
 
@@ -190,11 +192,7 @@ export function createVirtualRows<S = void>(deps: VirtualRowsDeps<S>) {
     return visibleProjector()(fullRow);
   }
 
-  function applyResult(
-    chunkIdx: number,
-    result: QueryResult,
-    columnMode: "always" | "if-empty",
-  ) {
+  function applyResult(chunkIdx: number, result: QueryResult, columnMode: "always" | "if-empty") {
     if (result.total_rows !== null) deps.setTotalRows(result.total_rows);
     if (columnMode === "always" ? result.columns.length > 0 : !deps.hasColumns()) {
       deps.setColumns(result.columns);
@@ -226,7 +224,7 @@ export function createVirtualRows<S = void>(deps: VirtualRowsDeps<S>) {
     const offset = chunkIdx * deps.chunkSize;
     const load = () => deps.loadChunk(offset, deps.chunkSize, snapshot);
     const request = cancellation
-      ? cancellation.then(() => isCurrent(myEpoch) ? load() : null)
+      ? cancellation.then(() => (isCurrent(myEpoch) ? load() : null))
       : load();
     const task = request.then((result) => {
       if (!result || !isCurrent(myEpoch)) return null;
@@ -417,10 +415,7 @@ export function createVirtualRows<S = void>(deps: VirtualRowsDeps<S>) {
         }
       };
       await Promise.all(
-        Array.from(
-          { length: Math.min(MAX_RANGE_CONCURRENCY, missing.length) },
-          worker,
-        ),
+        Array.from({ length: Math.min(MAX_RANGE_CONCURRENCY, missing.length) }, worker),
       );
     }
 
