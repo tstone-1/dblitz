@@ -67,16 +67,16 @@ function needsQuoting(field: string): boolean {
   );
 }
 
-function quoteField(field: string): string {
+export function quoteField(field: string): string {
   return needsQuoting(field) ? `"${field.replace(/"/g, '""')}"` : field;
 }
 
-function escapeHtml(field: string): string {
+export function escapeHtml(field: string): string {
   return field.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 /** Escaped cell content with CRLF/CR/LF all rendered as a single `<br>`. */
-function htmlCell(field: string): string {
+export function htmlCell(field: string): string {
   return escapeHtml(field).replace(/\r\n|\r|\n/g, "<br>");
 }
 

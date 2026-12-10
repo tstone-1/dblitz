@@ -14,6 +14,8 @@
   import { currentModKeyLabel } from "./platformKeys";
   import { resolveResultColumnColors } from "./sqlTable";
   import { blockReasonFor, type CheckReport, type RunnableRange } from "./sqlLint";
+  import { beginClipboardCopy, writeClipboardTable } from "./clipboardTable";
+  import { EMAIL_ROW_LIMIT, serializeQueryForEmail } from "./emailCopy";
 
   let sql = $state("");
   // What the editor says Execute would run: the selection, the statement at
@@ -151,6 +153,37 @@
     });
     appState.notice = exportNotice(written, data.truncated ? data.rows.length : undefined);
   }
+
+  // The executed query plus the whole result (not the grid selection), laid
+  // out for an email. See emailCopy.ts.
+  async function copyForEmail() {
+    if (!result) return;
+    const shown = result;
+    const sql = executedSql;
+    const publish = beginClipboardCopy();
+    try {
+      // Dynamic: the SQL parser belongs to the lazily loaded editor chunk. A
+      // failed load costs the colours only, never the copy.
+      const sqlHtml = await import("./sqlHighlightHtml")
+        .then((m) => m.highlightSqlHtml(sql))
+        .catch(() => undefined);
+      const table = serializeQueryForEmail({
+        sql,
+        sqlHtml,
+        columns: shown.columns,
+        columnTypes: shown.column_types,
+        rows: shown.rows,
+        resultTruncated: shown.truncated,
+      });
+      if (!(await publish(() => writeClipboardTable(table, navigator.clipboard)))) return;
+      appState.notice =
+        shown.rows.length > EMAIL_ROW_LIMIT
+          ? `Query and the first ${EMAIL_ROW_LIMIT.toLocaleString()} rows copied for email.`
+          : "Query and results copied for email.";
+    } catch (e) {
+      appState.error = String(e);
+    }
+  }
 </script>
 
 {#if !appState.dbPath}
@@ -234,10 +267,21 @@
         {/if}
         {#if !result.error}
           <div class="result-info">
-            {#if result.rows.length > 0}
-              {result.rows.length} row{result.rows.length !== 1 ? "s" : ""} returned
-            {:else}
-              Query executed successfully
+            <span>
+              {#if result.rows.length > 0}
+                {result.rows.length} row{result.rows.length !== 1 ? "s" : ""} returned
+              {:else}
+                Query executed successfully
+              {/if}
+            </span>
+            {#if result.columns.length > 0}
+              <button
+                class="copy-email-btn"
+                onclick={copyForEmail}
+                title="Copy the query and its results as a formatted table, to paste into an email"
+              >
+                Copy for email
+              </button>
             {/if}
           </div>
           {#if result.truncated}
@@ -439,11 +483,20 @@
   }
 
   .result-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
     padding: 4px 8px;
     color: var(--success);
     font-size: 12px;
     border-bottom: 1px solid var(--border-color);
     flex-shrink: 0;
+  }
+
+  .copy-email-btn {
+    font-size: 11px;
+    padding: 1px 8px;
   }
 
   .result-warning {
