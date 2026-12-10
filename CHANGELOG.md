@@ -5,6 +5,23 @@ All notable changes to dblitz will be documented in this file.
 Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 (e.g., `26.4.0` = first April 2026 release).
 
+## [26.12.1] - 2026-12-10
+
+### Added
+
+- Execute SQL has a "Copy for email" button next to the row count. It copies the
+  executed query and its result as one formatted block: the query in a grey box in a
+  monospace font with syntax highlighting, then a bordered table with a shaded header
+  row, numeric columns right-aligned and NULL shown as NULL. It pastes as a table in
+  Outlook and as tab-separated text in plain-text targets. At most 1,000 rows are
+  copied, and the block states how many it shows.
+
+### Changed
+
+- Updated Rust and frontend dependencies within their ranges, among them `rustls`
+  0.23.48, `serde_json` 1.0.157 and `muda` 0.22.2. `serde` returns to 1.0.228 because
+  1.0.229 was withdrawn from crates.io.
+
 ## [26.12.0] - 2026-12-04
 
 ### Fixed
