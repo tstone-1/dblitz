@@ -5,6 +5,14 @@ All notable changes to dblitz will be documented in this file.
 Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 (e.g., `26.4.0` = first April 2026 release).
 
+## [26.12.2] - Unreleased
+
+### Changed
+
+- Updated the `windows` crate from 0.62 to 0.101 (registry, shell and window calls on
+  Windows); no code change was needed. Updated Rust and frontend dependencies within
+  their ranges, among them `hyper` 1.13.1, `@sveltejs/kit` 3.5.1 and `vite` 8.4.2.
+
 ## [26.12.1] - 2026-12-10
 
 ### Added
