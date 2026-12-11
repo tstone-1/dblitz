@@ -944,7 +944,7 @@ dependencies = [
 
 [[package]]
 name = "dblitz"
-version = "26.12.1"
+version = "26.12.2"
 dependencies = [
  "dirs",
  "duckdb",
