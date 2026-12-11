@@ -363,7 +363,7 @@ the `json` feature of the `duckdb` crate, because extension autoinstall is off.
   - `export.rs` — XLSX export
   - `types.rs`, `util.rs` — shared DTOs and helpers (`safe_ident`, `read_row`, `render_real`, `StrErr`)
   - `bench_api` (in `db.rs`) — the one seam `src-tauri/examples/*.rs` may use. The two benchmarks call the shipped functions through a real `open_database` connection; they used to be re-implementations that could drift from what ships. Keep it that way when adding an example.
-- Excel export preserves SQLite columns with mixed numeric and text storage classes as text, including compound SQL results with a numeric declaration. Computed columns containing only numeric values export as numbers. DuckDB supplies logical types: only numeric types qualify for numeric cells. A cell over Excel's 32,767 characters is cut. The command returns the count and `exportNotice.ts` reports it.
+- Excel export preserves SQLite columns with mixed numeric and text storage classes as text, including compound SQL results with a numeric declaration. Computed columns containing only numeric values export as numbers. DuckDB supplies logical types: only numeric types qualify for numeric cells. A cell over Excel's 32,767 characters is cut; Excel and rust_xlsxwriter (since 0.102) count UTF-16 units, so an emoji counts twice. The command returns the count and `exportNotice.ts` reports it.
 
 ### All column discovery goes through `PRAGMA table_xinfo`
 

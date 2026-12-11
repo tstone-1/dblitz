@@ -12,6 +12,18 @@ Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 - Updated the `windows` crate from 0.62 to 0.101 (registry, shell and window calls on
   Windows); no code change was needed. Updated Rust and frontend dependencies within
   their ranges, among them `hyper` 1.13.1, `@sveltejs/kit` 3.5.1 and `vite` 8.4.2.
+- Updated `rusqlite` from 0.41 to 0.43 (the bundled SQLite stays 3.54.1) and
+  `rust_xlsxwriter` from 0.101 to 0.105. A query that holds only comments is now refused
+  with "There is no statement to run - the query holds only comments." in the editor's
+  live check and on Execute, instead of SQLite's "bad parameter or other API misuse".
+  The Excel export escapes text that looks like rich-string XML or `_xHHHH_` instead of
+  writing a broken file.
+
+### Fixed
+
+- The Excel export no longer fails on a cell near Excel's limit that holds emojis or other
+  characters outside the Basic Multilingual Plane: the cut to 32,767 characters now counts
+  them twice, as Excel and `rust_xlsxwriter` 0.102 and later do.
 
 ## [26.12.1] - 2026-12-10
 

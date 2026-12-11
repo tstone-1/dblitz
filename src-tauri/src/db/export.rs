@@ -170,19 +170,25 @@ fn dedupe_headers(headers: &[String]) -> Vec<String> {
         .collect()
 }
 
-/// Excel's limit on the text of one cell, in characters. `rust_xlsxwriter`
-/// refuses a longer string, and that one refusal used to fail the whole
-/// export: no workbook was written because of a single long cell.
-const EXCEL_MAX_CELL_CHARS: usize = 32_767;
+/// Excel's limit on the text of one cell, in UTF-16 units: an emoji or any
+/// other character outside the Basic Multilingual Plane counts twice.
+/// `rust_xlsxwriter` refuses a longer string, and that one refusal used to
+/// fail the whole export: no workbook was written because of a single long
+/// cell.
+const EXCEL_MAX_CELL_UNITS: usize = 32_767;
 
-/// `value` cut to [`EXCEL_MAX_CELL_CHARS`] characters, or `None` when it fits.
-/// Counted in characters, as `rust_xlsxwriter` counts them, and cut on a
-/// character boundary.
+/// `value` cut to [`EXCEL_MAX_CELL_UNITS`] UTF-16 units, or `None` when it
+/// fits. Counted as `rust_xlsxwriter` counts since 0.102 (before, it counted
+/// characters), and cut on a character boundary.
 fn truncate_for_excel(value: &str) -> Option<&str> {
-    value
-        .char_indices()
-        .nth(EXCEL_MAX_CELL_CHARS)
-        .map(|(end, _)| &value[..end])
+    let mut units = 0;
+    for (end, c) in value.char_indices() {
+        units += c.len_utf16();
+        if units > EXCEL_MAX_CELL_UNITS {
+            return Some(&value[..end]);
+        }
+    }
+    None
 }
 
 /// A written workbook. Serialized as the `export_to_xlsx` command's answer;
@@ -599,23 +605,33 @@ mod tests {
         let headers = vec!["long".to_string(), "short".to_string()];
         // Multi-byte characters, so a cut by bytes instead of characters would
         // either panic off a char boundary or keep the wrong length.
-        let long = "\u{e4}".repeat(EXCEL_MAX_CELL_CHARS + 10);
-        let exact = "x".repeat(EXCEL_MAX_CELL_CHARS);
+        let long = "\u{e4}".repeat(EXCEL_MAX_CELL_UNITS + 10);
+        let exact = "x".repeat(EXCEL_MAX_CELL_UNITS);
+        // Fewer characters than the limit, but two UTF-16 units each: Excel
+        // and rust_xlsxwriter count those, so a cut by characters keeps it
+        // whole and the export fails.
+        let emoji = "\u{1F600}".repeat(EXCEL_MAX_CELL_UNITS / 2 + 10);
         let rows = vec![
             vec![long.clone(), "a".to_string()],
             vec![exact.clone(), "b".to_string()],
+            vec![emoji.clone(), "c".to_string()],
         ];
         let export = export_to_xlsx(&headers, &rows, &[], dir.path()).unwrap();
         assert!(std::path::Path::new(&export.path).exists());
         assert_eq!(
-            export.truncated_cells, 1,
+            export.truncated_cells, 2,
             "a cell at exactly the limit fits"
         );
         assert_eq!(
             truncate_for_excel(&long).map(|s| s.chars().count()),
-            Some(EXCEL_MAX_CELL_CHARS)
+            Some(EXCEL_MAX_CELL_UNITS)
         );
         assert_eq!(truncate_for_excel(&exact), None);
+        // An emoji that would cross the limit is left out whole.
+        assert_eq!(
+            truncate_for_excel(&emoji).map(|s| s.encode_utf16().count()),
+            Some(EXCEL_MAX_CELL_UNITS - 1)
+        );
     }
 
     #[test]

@@ -125,6 +125,12 @@ pub(crate) fn prepare_checked<'c>(
                 "dblitz runs one statement at a time - this query has more than one. Select the one to run.",
             )
         }
+        // Since rusqlite 0.43, SQL that holds only comments is refused at
+        // prepare. Before, it prepared to no statement and failed when stepped
+        // with SQLite's "bad parameter or other API misuse".
+        rusqlite::Error::Empty => {
+            SqlProblem::plain("There is no statement to run - the query holds only comments.")
+        }
         other => SqlProblem {
             message: other.to_string(),
             offset: None,
@@ -1025,6 +1031,26 @@ mod tests {
     }
 
     #[test]
+    fn a_query_of_only_comments_is_refused_with_its_own_message() {
+        let (state, path) = setup_temp_db_with_table();
+        for sql in ["-- only a note", "/* a */ -- b\n"] {
+            let run = execute_sql(&state, sql);
+            assert_eq!(
+                run.error.as_deref(),
+                Some("There is no statement to run - the query holds only comments."),
+                "{sql:?}"
+            );
+            assert!(run.rows.is_empty());
+        }
+        // A comment before a statement still runs it.
+        let run = execute_sql(&state, "-- note\nSELECT COUNT(*) FROM users");
+        assert_eq!(run.error, None);
+        assert_eq!(run.rows[0][0].as_deref(), Some("1"));
+        close_database(&state);
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
     fn validate_sql_agrees_with_execute_sql_on_every_rejection() {
         // The property the editor's Execute gate depends on: the live check
         // never blocks a statement Execute would run, and never passes one
@@ -1043,6 +1069,8 @@ mod tests {
             "SELECT 1; SELECT 2",
             "PRAGMA journal_mode=wal",
             "BEGIN",
+            "-- only a note",
+            "/* c */ ;",
         ];
         for sql in inputs {
             let check = validate_sql(&state, sql).unwrap();
