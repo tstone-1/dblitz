@@ -813,9 +813,12 @@ pub fn query_table(state: &DbState, req: &QueryRequest) -> Result<QueryResult, S
         return Err("Query offset must be zero or greater".to_string());
     }
 
+    let generation = state.current_query_generation();
     let guard = state.conn.lock();
+    if generation != state.current_query_generation() {
+        return Err(CANCELLED_QUERY_MESSAGE.into());
+    }
     let conn = guard.as_ref().ok_or("No database open")?;
-    let generation = state.query_generation.load(Ordering::Relaxed);
 
     let table = &req.table;
     let offset = req.offset;
@@ -860,6 +863,9 @@ pub fn query_table(state: &DbState, req: &QueryRequest) -> Result<QueryResult, S
     // with no usable alias (WITHOUT ROWID, or every alias shadowed by a user
     // column) must fall through to a scan-based path either way.
     let alias = rowid_alias_for(conn, &quoted_table, &table_columns.declared);
+    // Cached fetches prepend rowid to SELECT *. Leave room for it within
+    // bundled SQLite's 2,000-column result limit. Plain seek uses * alone.
+    let ordered_alias = alias.filter(|_| columns.len() < 2000);
     // The three ordered-rows paths below differ only in which alias they found
     // and the columns they hand over; everything else about the request is the
     // same, so it is written once.
@@ -883,7 +889,7 @@ pub fn query_table(state: &DbState, req: &QueryRequest) -> Result<QueryResult, S
         // again, so browsing a regex-filtered view got slower the further down
         // it went. A table with no addressable rowid has nothing to key the
         // cache on and keeps the full-scan fallback.
-        if let Some(a) = alias {
+        if let Some(a) = ordered_alias {
             return query_with_ordered_rows(
                 ordered_context(a, columns),
                 &where_clause,
@@ -915,7 +921,7 @@ pub fn query_table(state: &DbState, req: &QueryRequest) -> Result<QueryResult, S
         // unsorted fast paths below. A table with no usable rowid alias falls
         // through to the ORDER BY + OFFSET path (order_clause is set).
         if valid_sort_column.is_some() {
-            if let Some(a) = alias {
+            if let Some(a) = ordered_alias {
                 return query_with_ordered_rows(
                     ordered_context(a, columns),
                     &where_clause,
@@ -968,7 +974,7 @@ pub fn query_table(state: &DbState, req: &QueryRequest) -> Result<QueryResult, S
     // count comes from the materialized list, so this path also reports
     // `total_rows`, sparing the frontend a separate count_rows scan. A table
     // with no usable rowid alias falls through to the OFFSET path.
-    if let Some(a) = alias {
+    if let Some(a) = ordered_alias {
         return query_with_ordered_rows(
             ordered_context(a, columns),
             &where_clause,
@@ -997,7 +1003,11 @@ pub fn count_rows(
     filters: &[ColumnFilter],
     global_filter: &str,
 ) -> Result<i64, String> {
+    let generation = state.current_query_generation();
     let guard = state.conn.lock();
+    if generation != state.current_query_generation() {
+        return Err(CANCELLED_QUERY_MESSAGE.into());
+    }
     let conn = guard.as_ref().ok_or("No database open")?;
     let quoted_table = quote_ident(table);
     let mut columns = table_columns(conn, &quoted_table)?;
@@ -1055,6 +1065,34 @@ mod tests {
         let state = DbState::new();
         *state.conn.lock() = Some(conn);
         state
+    }
+
+    #[test]
+    fn full_width_table_sorts_and_filters() {
+        let cols = (0..2000)
+            .map(|i| format!("c{i} TEXT"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let state = state_with_memory_db(&format!(
+            "CREATE TABLE t({cols}); INSERT INTO t(c1999) VALUES('b'),('a')"
+        ));
+        for filters in [
+            vec![],
+            vec![text_filter("c1999", "=a")],
+            vec![regex_filter("c1999", "^a$")],
+        ] {
+            let request = QueryRequest {
+                sort_column: Some("c1999".into()),
+                filters,
+                ..page("t", 0, 10)
+            };
+            let result = query_table(&state, &request).unwrap();
+            assert_eq!(
+                result.rows.len(),
+                if request.filters.is_empty() { 2 } else { 1 }
+            );
+            assert_eq!(result.rows[0][1999].as_deref(), Some("a"));
+        }
     }
 
     #[test]

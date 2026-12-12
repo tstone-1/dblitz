@@ -21,7 +21,7 @@
 - **Python 3** on PATH as `python` on Windows or `python3` on macOS and Linux.
   The frontend test suite uses it to exercise the release workflow.
 - **ripgrep** (`rg`) for release checklist verification commands
-- **Windows**: Visual Studio Build Tools with "Desktop development with C++" workload
+- **Windows**: Git Bash on PATH ahead of the WSL bash stub for the hook and release tests, and Visual Studio Build Tools with "Desktop development with C++" workload
 
 ## Development
 
@@ -220,7 +220,7 @@ SCRATCH=$(mktemp -d)
 npx tauri signer generate -w "$SCRATCH/test.key" -p "" --ci -f
 
 # In tauri.conf.json, TEMPORARILY: swap in "$SCRATCH/test.key.pub"'s contents as
-# `pubkey`, point `endpoints` at http://localhost:8787/latest.json, and add
+# `pubkey`, point `endpoints` at http://127.0.0.1:8787/latest.json, and add
 # "dangerousInsecureTransportProtocol": true
 
 # Export the key BEFORE the first build, not just the second: with
@@ -242,10 +242,14 @@ cp -R src-tauri/target/release/bundle/macos/dblitz.app "$SCRATCH/installed/"
 #    relaunch against a config it cannot deserialize.
 npx tauri build --bundles app
 
-# 3. Serve dblitz.app.tar.gz plus a hand-written latest.json whose `signature`
-#    is the contents of dblitz.app.tar.gz.sig, with darwin-aarch64 and
-#    darwin-x86_64 entries.
-python3 -m http.server 8787
+# 3. Put only the archive and manifest under the HTTP root. Keep the key
+#    outside it. Write "$SCRATCH/public/latest.json" with darwin-aarch64 and
+#    darwin-x86_64 entries using the contents of dblitz.app.tar.gz.sig as
+#    signature and http://127.0.0.1:8787/dblitz.app.tar.gz as the URL.
+mkdir "$SCRATCH/public" &&
+cp src-tauri/target/release/bundle/macos/dblitz.app.tar.gz "$SCRATCH/public/"
+# After writing the manifest, run in a separate terminal with SCRATCH set.
+python3 -m http.server 8787 --bind 127.0.0.1 --directory "$SCRATCH/public"
 
 # 4. Launch "$SCRATCH/installed/dblitz.app"; the bar appears ~10 s later.
 ```
@@ -763,12 +767,42 @@ git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/Cargo.lock
 
 # Read what is actually staged before committing it.
 git diff --cached --stat
-git status --porcelain   # anything still listed is deliberately NOT in this commit
+git status --porcelain   # check for unintended staged files or unstaged changes
+```
 
-git commit -m "Release vYY.M.MICRO: Brief description"
-git tag vYY.M.MICRO
-git push origin main
-git push origin vYY.M.MICRO
+Check the staged diff and substitute the actual version before publishing.
+
+```bash
+(
+  set -e
+  test "$(git branch --show-current)" = main
+  git commit -m "Release vYY.M.MICRO: Brief description"
+  sha=$(git rev-parse HEAD)
+  git push origin "$sha:refs/heads/main"
+  echo "Release commit $sha"
+)
+```
+
+Wait for Checks on that push. Use the printed full commit ID below. If the run
+is absent, still running or failed, stop and check again before tagging. The
+release preflight alone does not run the Windows and packaged smoke checks.
+
+```bash
+(
+  set -e
+  sha=FULL_COMMIT_ID
+  test "$(git rev-parse HEAD)" = "$sha"
+  run=$(gh run list --workflow checks.yml --event push --branch main --commit "$sha" \
+    --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+  test -n "$run"
+  result=$(gh run view "$run" --json status,conclusion,jobs \
+    --jq '[.status,.conclusion,(.jobs | length),([.jobs[].conclusion] | unique | join(","))] | @tsv')
+  printf '%s\n' "$result"
+  # Frontend, four backend platforms and the packaged smoke test.
+  test "$result" = $'completed\tsuccess\t6\tsuccess'
+  git tag vYY.M.MICRO "$sha"
+  git push origin vYY.M.MICRO
+)
 ```
 
 > **Push the tag by name, never `--tags`.** `--tags` pushes *every* local tag,
@@ -872,7 +906,8 @@ To overwrite a pre-existing non-brew install, use `brew install --cask --force d
         `gh release view vYY.M.MICRO --json assets -q '.assets[].name'`
   - [ ] The published files are signed. CI gates this on the files it built;
         this reads the ones users download. On a Windows computer, after
-        downloading both, expect `Valid` and the signer twice:
+        downloading both installers and both portable executables, expect
+        `Valid` and the signer for all four files:
         ```powershell
         Get-AuthenticodeSignature .\dblitz.exe, .\dblitz-arm64.exe, .\dblitz_*-setup.exe |
           Format-List Path, Status, @{n='Signer';e={$_.SignerCertificate.Subject}}
@@ -940,31 +975,29 @@ and `InstallerSha256` values (x64 and arm64 `-setup.exe`) and
 
 ## Quick Reference
 
+Run the preparation block from the repository root. Stop on any failure.
+Review outstanding dependency updates before bumping the version.
+
 ```bash
-# Full release process (replace x.y.z with actual version)
-rustup update stable
-cd src-tauri && cargo update; echo "exit: $?"; cd ..   # unfiltered; read the exit code
-git diff --stat -- src-tauri/Cargo.lock   # must list the lockfile if cargo printed updates
-npm update && npm outdated
-npm audit
-cd src-tauri && cargo audit && cd ..
-npm run quality
-# Notes go under "## [YY.M.MICRO] - Unreleased" in CHANGELOG.md first. Then bump
-# all five version files and date the heading; the script ends with the same
-# check CI's preflight job runs, so [OK] means the tag is accepted
-node scripts/bump-version.mjs next --release
-npm run quality || exit 1   # run on the exact tree to be tagged
-if [ "${OS:-}" = Windows_NT ]; then
-  pwsh -NoProfile -File scripts/build-local-windows.ps1 || exit 1
-else
-  npx tauri build --no-bundle || exit 1
-fi
-git status --porcelain && git diff --stat   # review the whole tree before staging
-# Explicit pathspec, never `git add -A` -- this repo is public (see step 3)
-git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/Cargo.lock \
-        src-tauri/tauri.conf.json CHANGELOG.md
-git diff --cached --stat && git commit -m "Release vYY.M.MICRO: Description"
-git tag vYY.M.MICRO && git push origin main && git push origin vYY.M.MICRO
+(
+  set -euo pipefail
+  rustup update stable
+  (cd src-tauri && cargo update)
+  git diff --stat -- src-tauri/Cargo.lock
+  npm update
+  npm outdated
+  npm audit
+  (cd src-tauri && cargo audit)
+  npm run quality
+)
+```
+
+After the checks pass, write the pending release notes and follow steps 1 to 3
+above for the version bump, final quality gate, local build and staged diff review.
+If the version is already prepared, use its explicit number with `--release`.
+Check the published release after the workflow finishes.
+
+```bash
 git describe --tags --exact-match
 git ls-remote --tags origin vYY.M.MICRO
 gh release view vYY.M.MICRO

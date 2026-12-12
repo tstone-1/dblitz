@@ -51,7 +51,8 @@ export function functionsFor(engine: SqlEngine): SqlFunctionDoc[] {
 }
 
 /** One identifier token: "double quoted", [bracketed], `backticked`, or bare. */
-const IDENT = String.raw`(?:"(?:[^"]|"")+"|\[[^\]]+\]|` + "`[^`]+`" + String.raw`|[A-Za-z_][\w$]*)`;
+const IDENT =
+  String.raw`(?:"(?:[^"]|"")+"|\[[^\]]+\]|` + "`(?:[^`]|``)+`" + String.raw`|[A-Za-z_][\w$]*)`;
 
 // Use the editor dialects' keyword sets for schema suggestions. Clock and
 // session expressions can execute successfully when an identifier is left bare.
@@ -72,9 +73,10 @@ const RESERVED = new Set(
 );
 
 /** `name` as it must be written in SQL: bare when that is unambiguous,
- *  double-quoted (with `"` doubled) otherwise. */
-export function quoteIdent(name: string): string {
+ *  quoted without SQLite double-quoted string fallback otherwise. */
+export function quoteIdent(name: string, engine: SqlEngine): string {
   if (/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !RESERVED.has(name.toLowerCase())) return name;
+  if (engine === "sqlite") return "`" + name.replaceAll("`", "``") + "`";
   return `"${name.replace(/"/g, '""')}"`;
 }
 
@@ -378,7 +380,7 @@ function tableOptions(schema: SqlSchema, boost: number): Completion[] {
     label: table,
     type: "class",
     detail: `${cols.length} column${cols.length === 1 ? "" : "s"}`,
-    apply: quoteIdent(table),
+    apply: quoteIdent(table, schema.engine),
     boost,
   }));
 }
@@ -406,7 +408,7 @@ function columnOptions(
       label: col,
       type: "property",
       detail: type ? `${type} · ${ts[0]}` : ts.join(", "),
-      apply: quoteIdent(col),
+      apply: quoteIdent(col, schema.engine),
       boost,
     };
   });
@@ -477,7 +479,7 @@ export function qualifiedColumnOptions(
     label: col,
     type: "property",
     detail: schema.types[table]?.[col] || undefined,
-    apply: quoteIdent(col),
+    apply: quoteIdent(col, schema.engine),
     boost: Math.max(-99, 99 - Math.round((i * 198) / Math.max(1, all.length))),
   }));
 }

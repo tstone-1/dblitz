@@ -39,6 +39,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let page = arg_i64(2).unwrap_or(DEFAULT_PAGE);
     let repeats = arg_usize(3).unwrap_or(DEFAULT_REPEATS);
 
+    if rows <= 0 || page <= 0 || repeats == 0 {
+        return Err("Expected positive benchmark sizes and repeat count".into());
+    }
     let temp = tempfile::NamedTempFile::new()?;
     let matched = {
         let mut conn = Connection::open(temp.path())?;

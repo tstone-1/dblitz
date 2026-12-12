@@ -116,9 +116,12 @@ pub(crate) fn prepare_checked<'c>(
         // rusqlite's Display for this variant appends the whole statement
         // ("... in <sql> at offset N"); the editor underlines the token
         // instead, so the message alone is the readable form.
-        rusqlite::Error::SqlInputError { msg, offset, .. } => SqlProblem {
+        rusqlite::Error::SqlInputError { msg, offset, sql: input, .. } => SqlProblem {
             message: msg,
-            offset: usize::try_from(offset).ok(),
+            // rusqlite prepares the remaining suffix recursively.
+            offset: sql.strip_suffix(&input).and_then(|prefix| {
+                usize::try_from(offset).ok().map(|pos| prefix.len() + pos)
+            }),
         },
         rusqlite::Error::MultipleStatement => {
             SqlProblem::plain(
@@ -222,6 +225,10 @@ impl ResultColumnTypes {
 }
 
 pub fn execute_sql(state: &DbState, sql: &str) -> SqlResult {
+    execute_sql_at(state, sql, state.current_query_generation())
+}
+
+fn execute_sql_at(state: &DbState, sql: &str, generation: u64) -> SqlResult {
     // The SQL tab runs on the SECONDARY connection, not the Browse Data one.
     // Every command used to share one connection, so an ad-hoc `SELECT 1`
     // issued while a sort or a global filter was paging queued behind it for
@@ -230,6 +237,9 @@ pub fn execute_sql(state: &DbState, sql: &str) -> SqlResult {
     // connections are the same frozen `immutable=1` snapshot with the same
     // authorizer, so this changes nothing a query can observe.
     let guard = state.aux_conn.lock();
+    if state.current_query_generation() != generation {
+        return SqlResult::error(CANCELLED_QUERY_MESSAGE.into());
+    }
     let conn = match guard.as_ref() {
         Some(c) => c,
         None => return SqlResult::error("No database open".to_string()),
@@ -261,10 +271,9 @@ pub fn execute_sql(state: &DbState, sql: &str) -> SqlResult {
         .collect();
     let mut observed = ResultColumnTypes::new(col_count);
     let column_types = |observed: &ResultColumnTypes| observed.column_types(&declared);
-    // Snapshot the generation before running so a mid-iteration cancellation
-    // (a newer request bumping it) can be detected without waiting on the
-    // interrupt handle alone - see the loop below.
-    let generation = state.query_generation.load(Ordering::Relaxed);
+    if state.current_query_generation() != generation {
+        return SqlResult::error(CANCELLED_QUERY_MESSAGE.into());
+    }
     let query_result = stmt.query([]);
     match query_result {
         Ok(mut rows_iter) => {
@@ -451,11 +460,11 @@ mod tests {
     #[test]
     fn execute_sql_rejects_attach_behind_leading_comment_without_creating_file() {
         let (state, path) = setup_temp_db_with_table();
-        let attach_path = path.with_file_name("dblitz_attach_should_not_exist.sqlite");
-        let _ = std::fs::remove_file(&attach_path);
+        let dir = tempfile::tempdir().unwrap();
+        let attach_path = dir.path().join("other's.sqlite");
         let sql = format!(
             "/* leading comment */ -- and a line comment\nATTACH '{}' AS other",
-            attach_path.to_string_lossy().replace('\\', "\\\\")
+            attach_path.to_string_lossy().replace('\'', "''")
         );
 
         let result = execute_sql(&state, &sql);
@@ -490,11 +499,11 @@ mod tests {
         assert_rejected(&state, "/* c */;ATTACH ':memory:' AS s");
 
         // Must not create the target file, or leave the schema attached.
-        let attach_path = path.with_file_name("dblitz_semicolon_attach_should_not_exist.sqlite");
-        let _ = std::fs::remove_file(&attach_path);
+        let dir = tempfile::tempdir().unwrap();
+        let attach_path = dir.path().join("other's.sqlite");
         let sql = format!(
             ";ATTACH '{}' AS other",
-            attach_path.to_string_lossy().replace('\\', "\\\\")
+            attach_path.to_string_lossy().replace('\'', "''")
         );
         let result = execute_sql(&state, &sql);
         assert!(
@@ -516,11 +525,16 @@ mod tests {
         );
 
         // And "other" must not be a reachable schema afterward.
-        let read_result = execute_sql(&state, "SELECT * FROM other.nonexistent");
-        assert!(
-            read_result.error.is_some(),
-            "schema 'other' must not exist after a rejected ATTACH"
-        );
+        let databases = execute_sql(&state, "PRAGMA database_list");
+        assert!(databases.error.is_none());
+        let attached = |name: &str| {
+            databases
+                .rows
+                .iter()
+                .any(|row| row[1].as_deref() == Some(name))
+        };
+        assert!(attached("main"));
+        assert!(!attached("other"));
 
         close_database(&state);
         let _ = std::fs::remove_file(&path);
@@ -1092,17 +1106,57 @@ mod tests {
     }
 
     #[test]
-    fn validate_sql_prepares_without_stepping() {
-        // An unbounded recursive CTE never finishes if stepped, so a check
-        // that returns at all proves nothing ran.
+    fn cancelled_waiter_stops_before_sql_preparation() {
         let (state, path) = setup_temp_db_with_table();
-        let started = std::time::Instant::now();
-        let check = validate_sql(
-            &state,
-            "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT count(*) FROM c",
+        let generation = state.current_query_generation();
+        crate::db::cancel_queries(&state);
+        let sql = "SELEC 2";
+        assert_eq!(
+            execute_sql_at(&state, sql, generation).error.as_deref(),
+            Some(CANCELLED_QUERY_MESSAGE)
         );
-        assert_eq!(check, Some(SqlCheck::ok()));
-        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        assert!(execute_sql(&state, sql)
+            .error
+            .unwrap()
+            .contains("syntax error"));
+        close_database(&state);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn malformed_tail_points_to_the_second_statement() {
+        let (state, path) = setup_temp_db_with_table();
+        let prefix = "  SELECT 'ä'; ";
+        let check = validate_sql(&state, &format!("{prefix}SELEC 2")).unwrap();
+        assert_eq!(check.offset, Some(prefix.encode_utf16().count()));
+        close_database(&state);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn validate_sql_prepares_without_stepping() {
+        use std::sync::{atomic::AtomicBool, Arc};
+        let (state, path) = setup_temp_db_with_table();
+        let stepped = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&stepped);
+        state
+            .aux_conn
+            .lock()
+            .as_mut()
+            .unwrap()
+            .progress_handler(
+                100,
+                Some(move || {
+                    flag.store(true, Ordering::Relaxed);
+                    false
+                }),
+            )
+            .unwrap();
+        let sql = "WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 1000) SELECT count(*) FROM c";
+        assert_eq!(validate_sql(&state, sql), Some(SqlCheck::ok()));
+        assert!(!stepped.load(Ordering::Relaxed));
+        assert_eq!(execute_sql(&state, sql).rows[0][0].as_deref(), Some("1000"));
+        assert!(stepped.load(Ordering::Relaxed));
         close_database(&state);
         let _ = std::fs::remove_file(&path);
     }
@@ -1117,7 +1171,9 @@ mod tests {
         let holder = std::thread::spawn(move || {
             let guard = holder_state.aux_conn.lock();
             tx.send(()).unwrap();
-            release_rx.recv().unwrap();
+            release_rx
+                .recv_timeout(std::time::Duration::from_secs(5))
+                .unwrap();
             drop(guard);
         });
         rx.recv().unwrap();

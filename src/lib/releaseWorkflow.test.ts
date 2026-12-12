@@ -182,10 +182,11 @@ describe("macOS release signing fails closed in the canonical repo", () => {
   it("requires every Apple secret, not just the certificate and the key", () => {
     // The old two-variable check let four of the six through, so a rotation
     // that landed five produced a green, unnotarized, published release.
+    const loop = /^ +for v in (APPLE_[\w ]+); do$/m.exec(prepare);
+    expect(loop?.[1].split(" ").sort()).toEqual([...APPLE_SECRETS].sort());
     for (const secret of APPLE_SECRETS) {
-      expect(prepare).toContain(secret);
+      expect(prepare).toContain(`${secret}: \${{ secrets.${secret} }}`);
     }
-    expect(prepare).toMatch(/for v in(?: APPLE_\w+){6}; do/);
   });
 
   it("refuses to continue in the canonical repo when one is missing", () => {

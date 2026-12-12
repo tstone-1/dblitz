@@ -232,7 +232,7 @@ export function primaryTableFromSql(sql: string): string | null {
  * Only result columns whose names match a colored column in that table are
  * colored; joins/aliases/expressions stay uncolored. Caveat: matching is by
  * name, so an aliased expression that reuses a real column name — e.g.
- * `SELECT SUM(qty) AS BusinessLine FROM db` — will inherit that column's color.
+ * `SELECT SUM(qty) AS Category FROM db` — will inherit that column's color.
  * That is cosmetic and accepted for the "match the FROM table" approach.
  */
 export function resolveResultColumnColors(params: {

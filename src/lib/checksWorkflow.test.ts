@@ -44,7 +44,8 @@ describe("checks workflow covers the frontend quality gate", () => {
   });
 
   it.each(frontendCommands)("runs %s on push and pull request", (command) => {
-    expect(workflow).toContain(`run: ${command}`);
+    const frontend = workflow.split(/^ {2}frontend:\r?$/m)[1]?.split(/^ {2}\S/m)[0];
+    expect(frontend?.split(/\r?\n/).map((line) => line.trim())).toContain(`run: ${command}`);
   });
 
   it("runs clippy with warnings denied, and in no other form", () => {
@@ -58,13 +59,6 @@ describe("checks workflow covers the frontend quality gate", () => {
     expect(pkg.scripts.quality).toContain(
       "cargo clippy --all-targets --all-features -- -D warnings",
     );
-  });
-
-  it("builds the frontend", () => {
-    // Called out separately from the loop above because this is the one the
-    // workflow was missing: `npm run check` type-checks but never runs Vite's
-    // production build, so a failure exclusive to it reached main unchallenged.
-    expect(workflow).toContain("run: npm run build");
   });
 });
 

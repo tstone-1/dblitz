@@ -161,12 +161,31 @@ describe("quoteIdent", () => {
     }
   });
 
+  it("never turns an out-of-scope suggestion into literal text", () => {
+    const db = new DatabaseSync(":memory:", { enableDoubleQuotedStringLiterals: true });
+    try {
+      db.exec(
+        "CREATE TABLE orders(id); INSERT INTO orders VALUES(1); CREATE TABLE archive([order `status]); INSERT INTO archive VALUES('sent')",
+      );
+      const option = buildOptions(
+        "column",
+        { engine: "sqlite", columns: { orders: ["id"], archive: ["order `status"] }, types: {} },
+        "SELECT  FROM orders",
+      ).find((o) => o.label === "order `status")!;
+      const select = "SELECT " + String(option.apply) + " FROM ";
+      expect(db.prepare(select + "archive").get()?.["order `status"]).toBe("sent");
+      expect(() => db.prepare(select + "orders")).toThrow(/no such column/);
+    } finally {
+      db.close();
+    }
+  });
+
   it("leaves plain names bare and quotes the rest", () => {
-    expect(quoteIdent("user_id")).toBe("user_id");
-    expect(quoteIdent("created at")).toBe('"created at"');
-    expect(quoteIdent("order")).toBe('"order"');
-    expect(quoteIdent('say "hi"')).toBe('"say ""hi"""');
-    expect(quoteIdent("1st")).toBe('"1st"');
+    expect(quoteIdent("user_id", "duckdb")).toBe("user_id");
+    expect(quoteIdent("created at", "duckdb")).toBe('"created at"');
+    expect(quoteIdent("order", "duckdb")).toBe('"order"');
+    expect(quoteIdent('say "hi"', "duckdb")).toBe('"say ""hi"""');
+    expect(quoteIdent("1st", "duckdb")).toBe('"1st"');
   });
 });
 
@@ -191,7 +210,7 @@ describe("buildOptions", () => {
     const opt = buildOptions("column", schema, "SELECT  FROM users").find(
       (o) => o.label === "created at",
     )!;
-    expect(opt.apply).toBe('"created at"');
+    expect(opt.apply).toBe("`created at`");
   });
 
   it("offers tables first after FROM", () => {

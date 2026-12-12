@@ -267,6 +267,7 @@
       if (idx >= 0) cfg.hidden_columns.splice(idx, 1);
       else cfg.hidden_columns.push(col);
     });
+    if (query.hasIncompleteFilter()) debouncedReload();
   }
 
   // One config change and one save for the whole set. Calling
@@ -276,6 +277,7 @@
     updateTableConfig(selectedTable, (cfg) => {
       cfg.hidden_columns = hidden ? [...columns] : [];
     });
+    if (query.hasIncompleteFilter()) debouncedReload();
   }
 
   // Saves the columns visible right now, in display order.
@@ -299,6 +301,7 @@
       next.hidden_columns = applied.hidden_columns;
       next.column_order = applied.column_order;
     });
+    if (query.hasIncompleteFilter()) debouncedReload();
     return applied.missing;
   }
 
@@ -382,7 +385,7 @@
 
   function setFilter(col: string, filter: ColumnFilterValue) {
     columnFilters = { ...columnFilters, [col]: filter };
-    debouncedReload();
+    debouncedReload(col);
   }
 
   function toggleRegex(col: string) {

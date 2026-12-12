@@ -39,6 +39,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .nth(3)
         .and_then(|s| s.parse().ok())
         .unwrap_or(DEFAULT_REPEATS);
+    if rows <= 0 || repeats == 0 {
+        return Err("Expected positive benchmark sizes and repeat count".into());
+    }
     std::fs::create_dir_all(&dir)?;
     let pq_path = Path::new(&dir).join(format!("data-{rows}.parquet"));
     let db_path = Path::new(&dir).join(format!("data-{rows}.sqlite"));

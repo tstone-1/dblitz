@@ -204,6 +204,21 @@ describe("the bump CLI", () => {
       { encoding: "utf8" },
     );
 
+  it("prints a release command that dates the prepared version without advancing it", () => {
+    const dir = copyTree();
+    try {
+      const prepared = node(dir, "scripts/bump-version.mjs", "next");
+      expect(prepared.status, prepared.stderr).toBe(0);
+      const version = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).version as string;
+      expect(prepared.stdout).toContain(`node scripts/bump-version.mjs ${version} --release`);
+      const release = node(dir, "scripts/bump-version.mjs", version, "--release");
+      expect(release.status, release.stderr).toBe(0);
+      expect(node(dir, "scripts/release-preflight.mjs", `v${version}`).status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("writes every file and leaves a tree the preflight CLI accepts", () => {
     const dir = copyTree();
     try {

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { flushSync, mount, unmount } from "svelte";
+import { fromStore, writable } from "svelte/store";
 import DataGrid from "./DataGrid.svelte";
 
 let grid: ReturnType<typeof mount>;
@@ -58,6 +59,49 @@ function renderGrid(
   Object.defineProperty(container, "offsetParent", { configurable: true, value: target });
   return { onNotice, onExport };
 }
+
+it("resizes duplicate SQL headings independently", () => {
+  grid = mount(DataGrid, {
+    target,
+    props: { columns: ["value", "value"], mode: { kind: "static", rows: [["1", "2"]] } },
+  });
+  flushSync();
+  target
+    .querySelectorAll(".resize-handle")[1]
+    .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  document.dispatchEvent(new MouseEvent("mousemove", { clientX: 120 }));
+  document.dispatchEvent(new MouseEvent("mouseup"));
+  expect(
+    target.querySelector<HTMLElement>(".grid-container")!.style.getPropertyValue("--grid-tpl"),
+  ).toBe("60px minmax(80px, 1fr) 120px");
+});
+
+it("clears a completed Find miss when results change", async () => {
+  const rows = fromStore(writable([["old"]]));
+  grid = mount(DataGrid, {
+    target,
+    props: {
+      columns: ["value"],
+      mode: {
+        kind: "static",
+        get rows() {
+          return rows.current;
+        },
+      },
+    },
+  });
+  flushSync();
+  Object.defineProperty(target.querySelector(".grid-container"), "offsetParent", { value: target });
+  const input = openFind();
+  type(input, "new");
+  input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  await vi.waitFor(() =>
+    expect(target.querySelector(".find-status")?.textContent).toBe("No match"),
+  );
+  rows.current = [["new"]];
+  flushSync();
+  expect(target.querySelector(".find-status")?.textContent).toBe("");
+});
 
 function openFind() {
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "f", ctrlKey: true }));

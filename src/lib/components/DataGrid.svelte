@@ -22,7 +22,7 @@
   import { pinGlyphPath } from "./pinGlyph";
   import ContextMenu from "./ContextMenu.svelte";
   import { pinToggleLabel, type PinState } from "./pinLabel";
-  import { filterAfterListPaste } from "./filterOperators";
+  import { filterAfterListPaste, hasIncompleteOperator } from "./filterOperators";
   import { findCell, makeCellMatcher, type FindDirection } from "./gridFind";
 
   const ROW_HEIGHT = 26;
@@ -137,6 +137,11 @@
     return filters && Object.hasOwn(filters, col) ? filters[col] : undefined;
   }
 
+  function incompleteFilter(col: string) {
+    const f = filterFor(col);
+    return f && hasIncompleteOperator(f.value, f.is_regex);
+  }
+
   // A pasted multi-line list becomes a regex matching any of its lines; see
   // filterAfterListPaste. Anything else is left to the input's own paste.
   function handleFilterPaste(e: ClipboardEvent, col: string) {
@@ -225,12 +230,14 @@
 
   // Column widths — plain object, not reactive. The `$effect` below seeds
   // this from `initialColumnWidths` so a reopened table reuses prior sizing.
+  // SQL aliases can repeat. Only Browse persists widths by column name.
+  const widthKeys = $derived(mode.kind === "static" ? columns.map((_, i) => String(i)) : columns);
   let columnWidths: Record<string, number> = {};
   let gridContainer: HTMLDivElement | undefined = $state();
 
   function syncGridTplToDOM() {
     if (gridContainer) {
-      gridContainer.style.setProperty("--grid-tpl", buildGridTemplate(columns, columnWidths));
+      gridContainer.style.setProperty("--grid-tpl", buildGridTemplate(widthKeys, columnWidths));
     }
   }
 
@@ -251,7 +258,7 @@
   }
 
   function onResizeMove(e: MouseEvent) {
-    if (!resizeCol) return;
+    if (resizeCol === null) return;
     columnWidths = {
       ...columnWidths,
       [resizeCol]: Math.max(50, resizeStartW + (e.clientX - resizeStartX)),
@@ -262,7 +269,7 @@
   function onResizeEnd() {
     // Persist the final width once the drag ends (avoids thrashing
     // saveViewConfig on every mousemove).
-    if (resizeCol) {
+    if (resizeCol !== null) {
       const w = columnWidths[resizeCol];
       if (w) columnOps?.onResizeColumn?.(resizeCol, Math.round(w));
     }
@@ -291,7 +298,10 @@
     void (mode.kind === "virtual" ? mode.rowsVersion : mode.rows);
     const cols = columns;
     const token = untrack(viewIdentity);
-    if (viewChanged(token, cols)) untrack(() => selection.clear());
+    if (viewChanged(token, cols)) {
+      untrack(() => selection.clear());
+      findStatus = "";
+    }
   });
 
   function countIsProvisional(): boolean {
@@ -856,7 +866,7 @@
             <!-- svelte-ignore a11y_click_events_have_key_events -->
             <div
               class="resize-handle"
-              onmousedown={(e) => onResizeStart(e, col)}
+              onmousedown={(e) => onResizeStart(e, widthKeys[colIdx])}
               onclick={(e) => e.stopPropagation()}
             ></div>
           </div>
@@ -893,12 +903,17 @@
                 <button
                   class="pin-btn filter-pin-btn"
                   data-pin-state={ps}
-                  title={ps === "pinned"
-                    ? "Filter is saved — click to unpin"
-                    : ps === "modified"
-                      ? "Saved filter exists — click to update, right-click to revert"
-                      : "Save filter as default for this column"}
-                  onclick={() => pinning?.onTogglePinFilter?.(col)}
+                  aria-disabled={incompleteFilter(col)}
+                  title={incompleteFilter(col)
+                    ? "Complete the filter before saving"
+                    : ps === "pinned"
+                      ? "Filter is saved — click to unpin"
+                      : ps === "modified"
+                        ? "Saved filter exists — click to update, right-click to revert"
+                        : "Save filter as default for this column"}
+                  onclick={() => {
+                    if (!incompleteFilter(col)) pinning?.onTogglePinFilter?.(col);
+                  }}
                   oncontextmenu={(e) => handlePinContextMenu(e, col)}
                   aria-label="Pin column filter"
                 >
@@ -1012,6 +1027,7 @@
     {@const ctxState = pinStateOf(pinCtx.col)}
     <button
       class="ctx-item"
+      disabled={incompleteFilter(pinCtx.col)}
       onclick={() => {
         pinning?.onTogglePinFilter?.(pinCtx!.col);
         closePinCtx();

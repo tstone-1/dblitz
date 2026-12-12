@@ -46,6 +46,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let repeats = arg_usize(3).unwrap_or(DEFAULT_REPEATS);
     let db_browser_prefetch = arg_i64(4).unwrap_or(DB_BROWSER_PREFETCH_SIZE);
 
+    if rows <= 0 || chunk_size <= 0 || repeats == 0 || db_browser_prefetch <= 0 {
+        return Err("Expected positive benchmark sizes and repeat count".into());
+    }
     let temp = tempfile::NamedTempFile::new()?;
     {
         let mut conn = Connection::open(temp.path())?;
@@ -74,13 +77,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for target_row in target_rows {
         let (db_browser_offset, db_browser_rows) =
             db_browser_window(rows, db_browser_prefetch, target_row);
-        let baseline_offset_ms = median_ms(repeats, chunk_size as usize, || {
+        let expected = (rows - target_row).min(chunk_size) as usize;
+        let baseline_offset_ms = median_ms(repeats, expected, || {
             offset_page(conn, &quoted, chunk_size, target_row)
         })?;
         let db_browser_ms = median_ms(repeats, db_browser_rows as usize, || {
             offset_page(conn, &quoted, db_browser_rows, db_browser_offset)
         })?;
-        let rowid_ms = median_ms(repeats, chunk_size as usize, || {
+        let rowid_ms = median_ms(repeats, expected, || {
             rowid_page(
                 conn,
                 &quoted,
@@ -110,7 +114,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Rowid index build: {:.2} ms", index_build_ms);
     println!();
     println!(
-        "| Target row | LIMIT/OFFSET 500 ms | DB Browser-equivalent rows | DB Browser-equivalent ms | dblitz rowid seek ms | Speedup vs 500 | Speedup vs DB4S |"
+        "| Target row | LIMIT/OFFSET {chunk_size} ms | DB Browser-equivalent rows | DB Browser-equivalent ms | dblitz rowid seek ms | Speedup vs {chunk_size} | Speedup vs DB4S |"
     );
     println!(
         "|------------|---------------------|----------------------------|--------------------------|----------------------|----------------|-----------------|"
@@ -143,7 +147,9 @@ fn arg_usize(index: usize) -> Option<usize> {
 fn db_browser_window(total_rows: i64, prefetch_size: i64, target_row: i64) -> (i64, i64) {
     let half_chunk = prefetch_size / 2;
     let row_begin = (target_row - half_chunk).max(0);
-    let row_end = (target_row + half_chunk).min(total_rows);
+    let row_end = target_row
+        .saturating_add(prefetch_size - half_chunk)
+        .min(total_rows);
     (row_begin, row_end - row_begin)
 }
 

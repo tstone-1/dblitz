@@ -704,14 +704,42 @@ describe("createBrowseQuery.debouncedReload", () => {
     }
   });
 
+  it.each([true, false])(
+    "keeps global edits across an unfinished field (global first %s)",
+    async (first) => {
+      vi.useFakeTimers();
+      try {
+        const h = harness();
+        h.state.selectedTable = "items";
+        h.state.columns = ["id", "name"];
+        h.state.columnFilters = { id: { value: ">10", is_regex: false } };
+        await h.query.reloadData();
+        function search() {
+          h.state.globalFilter = "apple";
+          h.query.debouncedReload();
+        }
+        if (first) search();
+        h.state.columnFilters.id.value = ">";
+        h.query.debouncedReload("id");
+        if (!first) search();
+        await vi.advanceTimersByTimeAsync(500);
+        expect(h.queries.at(-1)).toMatchObject({ globalFilter: "apple", filters: [] });
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it("does not query while a filter holds a bare operator", async () => {
     vi.useFakeTimers();
     try {
       const h = harness();
       h.state.selectedTable = "items";
       h.state.columns = ["id", "name"];
-      h.state.columnFilters = { id: { value: ">", is_regex: false } };
-      h.query.debouncedReload();
+      h.state.columnFilters = { id: { value: ">10", is_regex: false } };
+      h.query.debouncedReload("id");
+      h.state.columnFilters.id.value = ">";
+      h.query.debouncedReload("id");
       await vi.advanceTimersByTimeAsync(500);
       expect(h.queries).toEqual([]);
     } finally {
@@ -771,7 +799,10 @@ describe("createBrowseQuery.handleSort", () => {
     h.query.handleSort("name");
     await flush();
 
-    expect(h.query.buildFilters()).toEqual([{ column: "id", value: ">10", is_regex: false }]);
+    expect(h.queries.at(-1)).toMatchObject({
+      sortColumn: "name",
+      filters: [{ column: "id", value: ">10", is_regex: false }],
+    });
   });
 });
 

@@ -335,7 +335,7 @@ if (isMainModule(import.meta)) {
   );
   console.log(
     releaseDate === undefined
-      ? "     Version files agree. Re-run with --release to date the CHANGELOG heading."
+      ? `     Date this heading with node scripts/bump-version.mjs ${version} --release`
       : `     CHANGELOG dated ${releaseDate}; release preflight passes for v${version}.`,
   );
 }

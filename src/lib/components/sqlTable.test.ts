@@ -14,10 +14,10 @@ describe("primaryTableFromSql", () => {
     expect(primaryTableFromSql("SELECT * FROM products")).toBe("products");
   });
 
-  it("matches the real-world DISTINCT query", () => {
+  it("matches the sample DISTINCT query", () => {
     const sql =
-      "SELECT DISTINCT BusinessLine, PackageType FROM db " +
-      "WHERE SalesItem_ProductState IN ('CQS', 'RFS') ORDER BY PackageType ASC LIMIT 20000";
+      "SELECT DISTINCT Category, Color FROM db " +
+      "WHERE Sample_Status IN ('NEW', 'OLD') ORDER BY Color ASC LIMIT 20000";
     expect(primaryTableFromSql(sql)).toBe("db");
   });
 
@@ -85,7 +85,7 @@ describe("primaryTableFromSql", () => {
 
 describe("resolveResultColumnColors", () => {
   const colorsByTable: Record<string, Record<string, string>> = {
-    db: { BusinessLine: "#f00", PackageType: "#0f0" },
+    db: { Category: "#f00", Color: "#0f0" },
   };
   const getColumnColors = (t: string) => colorsByTable[t] ?? {};
 
@@ -107,25 +107,25 @@ describe("resolveResultColumnColors", () => {
   it("colors only columns saved for the FROM table", () => {
     expect(
       resolveResultColumnColors({
-        sql: "SELECT BusinessLine, MainArticleGroup FROM db",
-        columns: ["BusinessLine", "MainArticleGroup"],
+        sql: "SELECT Category, ItemGroup FROM db",
+        columns: ["Category", "ItemGroup"],
         tableNames: ["db"],
         theme: "light",
         getColumnColors,
       }),
-    ).toEqual({ BusinessLine: "#f00" });
+    ).toEqual({ Category: "#f00" });
   });
 
   it("resolves the table name case-insensitively to its canonical config key", () => {
     expect(
       resolveResultColumnColors({
-        sql: "SELECT PackageType FROM DB",
-        columns: ["PackageType"],
+        sql: "SELECT Color FROM DB",
+        columns: ["Color"],
         tableNames: ["db"],
         theme: "light",
         getColumnColors,
       }),
-    ).toEqual({ PackageType: "#0f0" });
+    ).toEqual({ Color: "#0f0" });
   });
 
   it("returns no colors when the query has no detectable FROM table", () => {

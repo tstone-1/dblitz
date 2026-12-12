@@ -50,7 +50,7 @@ tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
 
 [target.'cfg(windows)'.dependencies]
-# Win32_System_Registry backs `windows_install_provenance` in lib.rs: it reads
+# Win32_System_Registry backs `windows_install_provenance` in platform/windows.rs: it reads
 # the NSIS installer's recorded InstallLocation to tell an installed build from
 # the portable dblitz.exe, which decides whether the updater may offer Install,
 # and writes the opt-in "Open with" entries for CSV and JSON (platform/open_with.rs).

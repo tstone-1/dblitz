@@ -138,7 +138,7 @@ Three traps, each of which reads as a different bug:
 
 ### Parquet backend (`src-tauri/src/pq/`)
 
-A Parquet, CSV or JSON file is served by an embedded DuckDB behind the **same 20 IPC
+A Parquet, CSV or JSON file is served by an embedded DuckDB behind the **same IPC
 commands**, so the frontend has no second code path. The Rust names (`ParquetSession`,
 `open_parquet`, `parquet_session()`) predate CSV and JSON and were kept; `pq::FileFormat`
 is the only per-format switch. `commands.rs` dispatches on
@@ -150,6 +150,7 @@ and JSON have no magic bytes and go by extension (`.csv` `.tsv`, `.json` `.jsonl
 anything else reaches SQLite unchanged. The JSON reader is an extension, compiled in through
 the `json` feature of the `duckdb` crate, because extension autoinstall is off.
 
+- Every DuckDB file reader disables Hive partition detection, including numbered and pinned readers. A folder named `year=2025` otherwise replaces a real `year` column in both Browse and SQL. Check expected values as well as agreement.
 - **CSV and JSON are loaded into the browse instance once, as the table `file_rows`**, and
   `data_rn` exposes its `rowid` as `file_row_number`. A table filled by
   `CREATE TABLE ... AS SELECT * FROM read_csv(...)` keeps file order
@@ -371,7 +372,7 @@ the `json` feature of the `duckdb` crate, because extension autoinstall is off.
 
 ### Every non-trivial view pages from one cached ordered-rowid list
 
-- Every non-trivial view (sorted, filtered, regex-filtered) pages from **one** cached ordered-rowid list per table, built once and sliced per chunk. Its identity is `OrderKey`, and the `regex_signature` field in it is load-bearing rather than decorative: a regex is evaluated in Rust and never reaches the SQL, so two views with different patterns produce an **identical** `where_clause`, `params` and `order_clause`. Without that field one pattern's match set is served as another's, and clearing the regex keeps serving the narrowed set. Tables with no addressable rowid (WITHOUT ROWID, or all three aliases shadowed) keep the full-scan LIMIT/OFFSET fallback.
+- Every non-trivial view (sorted, filtered, regex-filtered) pages from **one** cached ordered-rowid list per table, built once and sliced per chunk. Its identity is `OrderKey`, and the `regex_signature` field in it is load-bearing rather than decorative: a regex is evaluated in Rust and never reaches the SQL, so two views with different patterns produce an **identical** `where_clause`, `params` and `order_clause`. Without that field one pattern's match set is served as another's, and clearing the regex keeps serving the narrowed set. Tables at the 2,000-column result limit (no room for an extra rowid) and tables with no addressable rowid (WITHOUT ROWID, or all three aliases shadowed) keep the full-scan LIMIT/OFFSET fallback.
 
 ### A regex scan selects only the columns a pattern is applied to
 
@@ -398,15 +399,17 @@ the `json` feature of the `duckdb` crate, because extension autoinstall is off.
   1. Connections open with `SQLITE_OPEN_READ_ONLY`.
   2. Plus `?immutable=1` in the URI: the file is a frozen snapshot for the connection's lifetime, and no `-wal`/`-shm` companion files are ever created (source files may sit in cloud-synced folders other tools write to).
   3. `execute_sql` rejects non-readonly prepared statements (`stmt.readonly()`), and a SQLite authorizer denies ATTACH/DETACH and transactions at the engine level.
-  4. `ALLOWED_INTROSPECTION_PRAGMAS` in `schema.rs`: the open batch and any PRAGMA path accept only read-only introspection pragmas. This is why `PRAGMA journal_mode=wal` is refused before the authorizer ever sees it.
+  4. `ALLOWED_INTROSPECTION_PRAGMAS` in `schema.rs`: the authorizer checks user pragmas against this list during preparation and denies `PRAGMA journal_mode=wal`. Connection tuning runs before installation.
   - `sql::tests::read_only_connection_refuses_a_write_the_allowlist_does_not_stop` pins "dblitz cannot write" but deliberately not *which* layer stops it: removing `READ_ONLY` alone, or `immutable` alone, leaves it green. Both must go for it to fail, so a layer deleted on its own is caught by review, not by that test.
   - Accepted trade-offs: dblitz does not see live writes from other processes during a session (reopen the file to pick up changes), and a file another process truncates mid-session surfaces as a read error ("database disk image is malformed") rather than a crash. Backend row/index caches need no invalidation because the snapshot is frozen.
 
 ### The SQL editor's live check goes through the same gates as Execute
 
+- Generated SQLite completions and lint fixes use backticks for quoted identifiers. A double-quoted column from a different table can silently become a string literal on every row. DuckDB uses double quotes.
+
 - **The SQL editor's live check goes through the same gates as Execute, and must keep doing so.** `db::sql::prepare_checked` holds the ATTACH/DETACH gate, the prepare and the `stmt.readonly()` gate; `execute_sql` and `validate_sql` both call it, and `validate_sql` never steps. The Parquet side shares `refusal_message` and the classifier. The frontend disables Execute while the check reports an error for the exact text that would run (`blockReasonFor`), so a check that drifted from Execute would block valid queries. Pinned by `validate_sql_agrees_with_execute_sql_on_every_rejection` and `validate_matches_execute_and_never_runs_the_statement`. Four facts behind the design:
   - `validate_sql` takes the connection with `try_lock` and answers "no verdict" (`None`) when it is busy, so a check typed during a long query neither waits nor delays Execute (`validate_sql_gives_no_verdict_instead_of_waiting_for_a_busy_connection`).
-  - SQLite's error offset comes from rusqlite's `Error::SqlInputError`, which exists only under `modern_sqlite` (implied by `bundled`). DuckDB's C API has no position; `pq::sql::duckdb_error_offset` parses the `LINE n:` excerpt and `^^^` marker at the end of its messages (character columns, long lines windowed with `...`) and drops the offset unless the excerpt matches the source line. Offsets cross IPC as UTF-16 indices (`SqlCheck::problem`).
+  - For a malformed second statement rusqlite reports a byte offset within the suffix it prepared. Rebase before UTF-16 conversion. SQLite's error offset comes from rusqlite's `Error::SqlInputError`, which exists only under `modern_sqlite` (implied by `bundled`). DuckDB's C API has no position; `pq::sql::duckdb_error_offset` parses the `LINE n:` excerpt and `^^^` marker at the end of its messages (character columns, long lines windowed with `...`) and drops the offset unless the excerpt matches the source line. Offsets cross IPC as UTF-16 indices (`SqlCheck::problem`).
   - The function lists the editor suggests live in `src/lib/components/sqlFunctions.json` and are checked against both engines by `every_function_the_editor_suggests_exists_in_the_bundled_*`. The bundled SQLite has no `SQLITE_ENABLE_MATH_FUNCTIONS`: `sqrt`, `ln`, `pow` do not exist. DuckDB's `coalesce` and `ifnull` are parser special forms missing from `duckdb_functions()`.
   - `@codemirror/lint`'s `forceLinting` does nothing unless a check is already scheduled; a database switch re-checks through `requestRecheck` (a state effect the linter's `needsRefresh` watches).
 
@@ -427,6 +430,8 @@ the `json` feature of the `duckdb` crate, because extension autoinstall is off.
 - **A launch argument is the one path that arrives relative** — dialog, drag-and-drop, recents and macOS document-open events are all absolute. `absolutize_launch_path` resolves it in `launch.rs` rather than inside `path_to_sqlite_uri`, because the absolute form is also what lands in recents, is hashed into the config key, and is compared by the duplicate-instance check.
 
 ### A view-config save carries its own database path
+
+- A bare filter operator is a draft. Delay only edits to that field. Other filters, sorting and visibility changes use complete segments, including when a hidden column contains an old draft. Never persist an incomplete pin.
 
 - **A view-config save carries its own database path; the backend must never pick one from mutable state.** `save_view_config` is `#[tauri::command(async)]`, so it runs at a time the frontend does not control while `state.current_path` moves. `store.svelte.ts` serializes saves on their own chain (separate from `databaseRequestQueue`, so successive edits can be saved while another file opens) and captures the path *and* a detached JSON copy of the config at enqueue time — `$state.snapshot` returns the same object under this repo's vitest setup, so later edits still reached the queued save. The backend writes to the path it was handed: a save legitimately outlives its session, and the path is a lookup **key**, not a destination. Pinned by `store.svelte.test.ts` ("saves under the database that was open when the change was made", "serializes saves so an older snapshot cannot overwrite a newer one", "captures the config at enqueue time") and `config::tests::{save_config_keys_strictly_off_the_db_path_it_is_given, config_path_for_db_stays_inside_the_config_dir}`.
 
@@ -483,9 +488,9 @@ gone: `max-parallel: 1` survived its deletion because two comments quote it,
 the Apple step's `exit 1` because the slice ran on into the Windows steps, the
 verify step's `||` turned `&&` because only a fragment of the condition was
 matched, and the release's `cancel-in-progress: false` set to `true` because
-the build job has a line of its own. Each assertion now strips comment lines,
+the build job has a line of its own. Check the frontend job alone for the full test command (the Windows job runs a subset) and compare the actual Apple signing loop names, including duplicates. Each new assertion strips comment lines,
 slices to the one step or job, matches the whole expression or anchors the
-block, and was shown red on its mutation. A new assertion gets the same
+block, and must turn red on its mutation. Every assertion needs the same
 treatment: mutate the workflow, see it fail, restore.
 
 `run:` blocks take runner values from the environment (`$GITHUB_REF_NAME`,
@@ -665,6 +670,7 @@ caught it either", which is the more useful result.
 - **Windows provenance is read from the registry, not guessed from the path.** `windows_install_provenance` in `platform/windows.rs` compares the running executable's directory against the `InstallLocation` the NSIS installer recorded under `Software\Microsoft\Windows\CurrentVersion\Uninstall\dblitz` (HKCU per-user, HKLM per-machine; the value is stored **with** surrounding quotes, so it must be trimmed). Path identity is the test rather than the key merely existing: a user can have dblitz installed *and* be running a portable copy out of Downloads. Anything unreadable reports portable, because the two failure directions are not symmetric — wrongly claiming portable costs one manual download, while wrongly claiming installed runs the NSIS installer, which cannot find the standalone exe and instead creates a *second*, installed copy at the new version while the file the user launches stays old. The last segment of that key is `productName` and nothing at build time couples them (`uninstall_key_tracks_the_bundle_product_name`).
 - **`updates.rs` is deliberately pure** — no `tauri::` imports, no env reads, no `cfg!`, no registry access. Everything host-dependent is resolved in `lib.rs` and arrives as one `InstallProvenance`, which is what lets the Linux *and* Windows gates be unit-tested from any machine. Keep it that way. The `allow(dead_code)` on the enum is there because every build constructs exactly one variant; the tests construct all five.
 - **`ConfigStore::record_run_version` is destructive by design.** It returns the previous version and immediately overwrites it, so "did we just update?" is only answerable at the moment it is called. `lib.rs` calls it once in `setup` and caches the result as `UpdateStatus` app state; a command that re-derived it on demand would always answer "no" (`record_run_version_is_a_no_op_on_an_unchanged_relaunch`).
+- Writers read app settings with `read_app_config`. An I/O error must stop the write, including the version update on startup. A default for display must never replace unreadable settings.
 - **New `AppConfig` fields need `#[serde(default)]` and a matching manual `Default`.** `load_app_config` falls back to `AppConfig::default()` on any parse error, so a field without a serde default makes every older `app.json` unparseable and silently wipes the user's recent-files list. And because `check_for_updates_on_startup` defaults to `true`, `Default` is hand-written — a derived one would give `false` and diverge. Pinned by `config::tests::{app_config_default_matches_its_serde_default, pre_updater_app_config_still_parses_and_keeps_recents}`.
 - **A local updater test build shares the real app's bundle identifier** (`com.tstone.dblitz`), so it writes into the real `app.json`. Clear `last_run_version` afterwards or the next real launch believes it just updated.
 
@@ -672,9 +678,9 @@ caught it either", which is the more useful result.
 
 - Pushing a `v*` tag triggers `.github/workflows/release.yml`: it runs preflight and the quality gate, creates the GitHub release, builds/uploads artifacts (macOS `.dmg` for `aarch64` + `x64`, Windows, Linux), then the `update-tap` job auto-bumps the Homebrew cask.
 - The macOS app is distributed via the Homebrew cask `dblitz` in the tap repo **`tstone-1/homebrew-dblitz`** (`Casks/dblitz.rb`). The cask URL pattern is `dblitz_<version>_<arch>.dmg` with `arch arm: "aarch64", intel: "x64"`.
-- `update-tap` downloads the two macOS DMGs from the release, computes their `sha256`, and `sed`-edits `version` + both `sha256` lines in the tap's `Casks/dblitz.rb`, then commits/pushes `Bump dblitz cask to v<version>` as `tstone-1`. It pushes to a *different* repo, so it uses the **`TAP_GITHUB_TOKEN`** secret (a fine-grained PAT with Contents:read/write on `tstone-1/homebrew-dblitz`) — the default `GITHUB_TOKEN` cannot. If that secret is missing/unauthorized the `update-tap` job fails (but the build/release still succeed); re-set it with `gh secret set TAP_GITHUB_TOKEN --repo tstone-1/dblitz < <file>` (there is no `--body-file` flag; feed the value on stdin. The interactive prompt does NOT work through a non-interactive shell — it silently stores an empty value).
+- `update-tap` downloads the two macOS DMGs from the release, computes their `sha256`, and uses Python to update `version` + both `sha256` lines in the tap's `Casks/dblitz.rb`, unless a newer version is already present, then commits/pushes `Bump dblitz cask to v<version>` as `tstone-1`. It pushes to a *different* repo, so it uses the **`TAP_GITHUB_TOKEN`** secret (a fine-grained PAT with Contents:read/write on `tstone-1/homebrew-dblitz`) — the default `GITHUB_TOKEN` cannot. If that secret is missing/unauthorized the `update-tap` job fails (but the build/release still succeed); re-set it with `gh secret set TAP_GITHUB_TOKEN --repo tstone-1/dblitz < <file>` (there is no `--body-file` flag; feed the value on stdin. The interactive prompt does NOT work through a non-interactive shell — it silently stores an empty value).
 - **The one-line description lives in five places, and nothing checks that they agree**: the GitHub repository's About (`gh repo edit --description`), the cask's `desc` (which `update-tap` leaves alone, so it is edited in the tap repo by hand, never while a release's `update-tap` runs), `package.json`, `src-tauri/Cargo.toml` and the README's first line; SECURITY.md's scope paragraph names the formats too. When CSV and JSON support shipped in 26.10.4, only the README was updated, and the cask still said "SQLite browser" from before Parquet.
-- `Casks/dblitz.rb` carries **`auto_updates true`** (added with the in-app updater). Without it Homebrew and the updater fight: `brew upgrade` reinstalls over a self-updated app, and `brew` reports the cask as outdated forever. This must survive the `update-tap` job — that job only `sed`-edits the `version`/`arm:`/`intel:` lines, so it does.
+- `Casks/dblitz.rb` carries **`auto_updates true`** (added with the in-app updater). Without it Homebrew and the updater fight: `brew upgrade` reinstalls over a self-updated app, and `brew` reports the cask as outdated forever. This must survive the `update-tap` job — that job only changes the `version`/`arm:`/`intel:` lines, so it does.
 - The tap is a personal/untrusted tap: first use on a machine needs `brew trust --cask tstone-1/dblitz/dblitz`. Install/upgrade the local app with `brew install --cask dblitz` / `brew upgrade --cask dblitz`. To overwrite a pre-existing non-brew install, use `brew install --cask --force dblitz` (`--adopt` only works when the on-disk version already matches).
 
 ### macOS signing and notarization

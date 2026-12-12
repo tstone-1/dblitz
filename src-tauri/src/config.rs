@@ -444,20 +444,26 @@ impl ConfigStore {
         self.dir.join("app.json")
     }
 
-    fn load_app_config(&self) -> AppConfig {
+    // A read-only caller may use defaults during an I/O failure. A writer
+    // must not replace an intact app.json with those defaults.
+    fn read_app_config(&self) -> Result<AppConfig, String> {
         let path = self.app_config_path();
-        if path.exists() {
-            match fs::read_to_string(&path) {
-                Ok(s) => match serde_json::from_str::<AppConfig>(&s) {
-                    Ok(c) => return c,
-                    Err(e) => {
-                        warn!(path = %path.display(), error = %e, "App config corrupted, using defaults")
-                    }
-                },
-                Err(e) => warn!(path = %path.display(), error = %e, "Failed to read app config"),
-            }
-        }
-        AppConfig::default()
+        let text = match fs::read_to_string(&path) {
+            Ok(text) => text,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(AppConfig::default()),
+            Err(e) => return Err(format!("Reading {}: {e}", path.display())),
+        };
+        Ok(serde_json::from_str(&text).unwrap_or_else(|e| {
+            warn!(path = %path.display(), error = %e, "App config corrupted, using defaults");
+            AppConfig::default()
+        }))
+    }
+
+    fn load_app_config(&self) -> AppConfig {
+        self.read_app_config().unwrap_or_else(|e| {
+            warn!(error = %e, "Failed to read app config");
+            AppConfig::default()
+        })
     }
 
     fn save_app_config(&self, config: &AppConfig) -> Result<(), String> {
@@ -471,7 +477,13 @@ impl ConfigStore {
     /// existing entry (case-insensitive on Windows) and caps the list length.
     /// Failures are logged but not propagated — recents are best-effort.
     pub fn push_recent_file(&self, path: &str) {
-        let mut config = self.load_app_config();
+        let mut config = match self.read_app_config() {
+            Ok(config) => config,
+            Err(e) => {
+                warn!(error = %e, "Skipping recent file update");
+                return;
+            }
+        };
         let normalized = normalize_for_dedup(path);
         let spelling = path.replace('\\', "/").to_lowercase();
         config.recent_files.retain(|p| {
@@ -515,7 +527,7 @@ impl ConfigStore {
 
     /// Wipe the recent-files list.
     pub fn clear_recent_files(&self) -> Result<(), String> {
-        let mut config = self.load_app_config();
+        let mut config = self.read_app_config()?;
         config.recent_files.clear();
         config.recent_file_keys.clear();
         self.save_app_config(&config)
@@ -529,7 +541,7 @@ impl ConfigStore {
     /// Persist the Excel-export directory. Pass `None` (or a blank string) to
     /// clear it back to the temp-dir default.
     pub fn set_export_dir(&self, export_dir: Option<String>) -> Result<(), String> {
-        let mut config = self.load_app_config();
+        let mut config = self.read_app_config()?;
         // Treat blank/whitespace as "unset" so the UI can clear back to the
         // default by sending an empty string without a separate command.
         config.export_dir = export_dir.filter(|s| !s.trim().is_empty());
@@ -562,7 +574,7 @@ impl ConfigStore {
 
     /// Persist the startup-update-check opt-out.
     pub fn set_check_for_updates_on_startup(&self, enabled: bool) -> Result<(), String> {
-        let mut config = self.load_app_config();
+        let mut config = self.read_app_config()?;
         config.check_for_updates_on_startup = enabled;
         self.save_app_config(&config)
     }
@@ -579,7 +591,7 @@ impl ConfigStore {
     /// why the result is cached in app state (see `lib.rs`) instead of being
     /// re-read on demand.
     pub fn record_run_version(&self, version: &str) -> Result<Option<String>, String> {
-        let mut config = self.load_app_config();
+        let mut config = self.read_app_config()?;
         let previous = config.last_run_version.clone();
         if previous.as_deref() == Some(version) {
             // Unchanged: skip the write so an ordinary relaunch doesn't rewrite
@@ -888,6 +900,21 @@ mod tests {
         assert_eq!(config.recent_files, vec!["/tmp/a.db".to_string()]);
         assert!(config.check_for_updates_on_startup);
         assert_eq!(config.last_run_version, None);
+    }
+
+    #[test]
+    fn unreadable_app_config_is_never_overwritten() {
+        let dir = TempDir::new().unwrap();
+        let store = ConfigStore::new(dir.path().to_path_buf());
+        let path = store.app_config_path();
+        // Invalid UTF-8 produces a deterministic read_to_string I/O error even as root.
+        fs::write(&path, [0xff]).unwrap();
+        assert!(store.record_run_version("26.7.6").is_err());
+        assert!(store.clear_recent_files().is_err());
+        assert!(store.set_export_dir(None).is_err());
+        assert!(store.set_check_for_updates_on_startup(false).is_err());
+        store.push_recent_file("example.db");
+        assert_eq!(fs::read(path).unwrap(), [0xff]);
     }
 
     #[test]

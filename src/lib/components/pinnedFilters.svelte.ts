@@ -12,6 +12,14 @@
 import type { ColumnFilterValue, ViewConfig } from "#lib/ipc.ts";
 import type { PinState } from "./pinLabel";
 
+import { hasIncompleteOperator, stripIncompleteSegments } from "./filterOperators";
+
+function savedFilter(f: ColumnFilterValue): ColumnFilterValue {
+  return hasIncompleteOperator(f.value, f.is_regex)
+    ? { ...f, value: stripIncompleteSegments(f.value) }
+    : { ...f };
+}
+
 export function livePinnedFilters(
   config: ViewConfig,
   columns: string[],
@@ -20,7 +28,8 @@ export function livePinnedFilters(
   return Object.fromEntries(
     Object.entries(config.pinned_filters)
       .filter(([name]) => live.has(name))
-      .map(([name, filter]) => [name, { ...filter }]),
+      .map(([name, filter]) => [name, savedFilter(filter)] as const)
+      .filter(([, filter]) => filter.value.trim()),
   );
 }
 
@@ -53,8 +62,8 @@ export function createPinnedFilters(deps: PinnedFiltersDeps) {
     const selectedTable = deps.getSelectedTable();
     if (!selectedTable) return "none";
     const saved = deps.getConfig(selectedTable).pinned_filters;
-    const pinned = Object.hasOwn(saved, col) ? saved[col] : undefined;
-    if (!pinned) return "none";
+    const pinned = Object.hasOwn(saved, col) ? savedFilter(saved[col]) : undefined;
+    if (!pinned?.value.trim()) return "none";
     const filters = deps.getColumnFilters();
     const live = Object.hasOwn(filters, col) ? filters[col] : undefined;
     const liveVal = live?.value ?? "";
@@ -89,7 +98,7 @@ export function createPinnedFilters(deps: PinnedFiltersDeps) {
     if (!selectedTable) return;
     const filters = deps.getColumnFilters();
     const f = Object.hasOwn(filters, col) ? filters[col] : undefined;
-    if (!f || f.value.trim() === "") return; // no-op for empty input
+    if (!f || !f.value.trim() || hasIncompleteOperator(f.value, f.is_regex)) return;
     deps.updateConfig(selectedTable, (cfg) => {
       cfg.pinned_filters = {
         ...cfg.pinned_filters,
@@ -111,7 +120,7 @@ export function createPinnedFilters(deps: PinnedFiltersDeps) {
     const selectedTable = deps.getSelectedTable();
     if (!selectedTable) return;
     const saved = deps.getConfig(selectedTable).pinned_filters;
-    const pinned = Object.hasOwn(saved, col) ? saved[col] : undefined;
+    const pinned = Object.hasOwn(saved, col) ? savedFilter(saved[col]) : undefined;
     if (!pinned) return;
     const cf = deps.getColumnFilters();
     deps.setColumnFilters({ ...cf, [col]: { value: pinned.value, is_regex: pinned.is_regex } });

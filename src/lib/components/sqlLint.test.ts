@@ -158,7 +158,7 @@ describe("diagnosticFor", () => {
       },
     };
     diagnostic.actions![0].apply(editor as EditorView, diagnostic.from, diagnostic.to);
-    expect(state.doc.toString()).toBe('SELECT "order" FROM t');
+    expect(state.doc.toString()).toBe("SELECT `order` FROM t");
   });
 
   it.each(["t", '"table alias"'])(
@@ -201,9 +201,9 @@ describe("diagnosticFor", () => {
       "SELECT emial FROM customer",
       0,
       { error: "no such column: emial", offset: 7 },
-      schema,
+      { ...schema, columns: { other: ["emialA"], customer: ["emialZ"] } },
     );
-    expect(d.actions!.map((a) => a.name)).toEqual(["Replace with email"]);
+    expect(d.actions!.map((a) => a.name)).toEqual(["Replace with emialZ", "Replace with emialA"]);
   });
 });
 

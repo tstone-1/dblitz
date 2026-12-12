@@ -115,6 +115,15 @@ pub fn query_table(
     req: &QueryRequest,
     generation: &AtomicU64,
 ) -> Result<QueryResult, String> {
+    query_table_at(s, req, generation, generation.load(Ordering::Relaxed))
+}
+
+fn query_table_at(
+    s: &ParquetSession,
+    req: &QueryRequest,
+    generation: &AtomicU64,
+    gen: u64,
+) -> Result<QueryResult, String> {
     if req.limit <= 0 {
         return Err("Query limit must be greater than zero".to_string());
     }
@@ -125,7 +134,6 @@ pub fn query_table(
         return Err("Query offset must be zero or greater".to_string());
     }
     check_table(&req.table)?;
-    let gen = generation.load(Ordering::Relaxed);
     let filter = build_where(&s.columns, &req.filters, &req.global_filter)?;
     // A sort column the table does not have is ignored, as on SQLite.
     let sort = req
@@ -142,6 +150,9 @@ pub fn query_table(
         .join(", ");
 
     let browse = s.browse.lock();
+    if generation.load(Ordering::Relaxed) != gen {
+        return Err(CANCELLED.into());
+    }
     let conn = browse.conn();
     let (rows, total) = if !s.row_numbers {
         offset_page(
@@ -226,13 +237,16 @@ pub(crate) fn count_rows(
     generation: &AtomicU64,
 ) -> Result<i64, String> {
     check_table(table)?;
+    let gen = generation.load(Ordering::Relaxed);
     let filter = build_where(&s.columns, filters, global_filter)?;
     if filter.clause.is_empty() {
         return Ok(s.total_rows);
     }
     let browse = s.browse.lock();
+    if generation.load(Ordering::Relaxed) != gen {
+        return Err(CANCELLED.into());
+    }
     let conn = browse.conn();
-    let gen = generation.load(Ordering::Relaxed);
     if !s.row_numbers {
         return count_where(conn, &filter);
     }
@@ -521,6 +535,9 @@ fn sorted_page(
         // Built on the side connection, which is the one `view_progress` can
         // ask DuckDB about while this runs. The filter's params are values the
         // user typed, so they are bound, never spliced.
+        if generation.load(Ordering::Relaxed) != gen {
+            return Err(CANCELLED.into());
+        }
         s.building.store(true, Ordering::Release);
         let built = browse.execute_side(&create, &key.filter.params);
         s.building.store(false, Ordering::Release);
@@ -623,6 +640,21 @@ mod tests {
             .iter()
             .map(|row| row[0].as_ref().unwrap().parse().unwrap())
             .collect()
+    }
+
+    #[test]
+    fn cancelled_waiter_does_not_prepare_a_sort_cache() {
+        let s = materializing(100);
+        let generation = AtomicU64::new(1);
+        let mut request = req(0, 10);
+        request.sort_column = Some("id".into());
+        assert_eq!(
+            query_table_at(&s, &request, &generation, 0).unwrap_err(),
+            CANCELLED
+        );
+        assert!(!s.views.lock().attached);
+        query_table(&s, &request, &generation).unwrap();
+        assert!(sorted_into_the_cache(&s));
     }
 
     #[test]

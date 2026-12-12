@@ -125,7 +125,8 @@ export function suggestNames(name: string, candidates: Iterable<string>, max = 3
     const d = editDistance(name, c);
     if (d > 0 && d <= limit) scored.push([d, c]);
   }
-  scored.sort((x, y) => x[0] - y[0] || x[1].localeCompare(y[1]));
+  // Stable ties keep the in-scope candidates first.
+  scored.sort((x, y) => x[0] - y[0]);
   return scored.slice(0, max).map(([, c]) => c);
 }
 
@@ -238,7 +239,7 @@ export function diagnosticFor(
       ? suggestNames(name, candidatesFor(missing.kind, schema, text)).map((name) => ({
           name: `Replace with ${name}`,
           apply(view: EditorView, from: number, to: number) {
-            view.dispatch({ changes: { from, to, insert: quoteIdent(name) } });
+            view.dispatch({ changes: { from, to, insert: quoteIdent(name, schema.engine) } });
           },
         }))
       : [];

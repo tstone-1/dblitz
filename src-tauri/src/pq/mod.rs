@@ -92,23 +92,26 @@ impl FileFormat {
         }
     }
 
-    /// The table function that reads `file`, an argument from [`file_arg`].
-    pub(crate) fn reader(self, file: &str) -> String {
-        match self {
-            FileFormat::Parquet => format!("read_parquet({file})"),
-            FileFormat::Csv => format!("read_csv({file})"),
-            FileFormat::Json => format!("read_json({file})"),
-        }
+    // A single file is not a partitioned dataset. Otherwise DuckDB even
+    // replaces real column values with keys from parent directory names.
+    fn read_with(self, file: &str, options: &str) -> String {
+        let function = match self {
+            Self::Parquet => "read_parquet",
+            Self::Csv => "read_csv",
+            Self::Json => "read_json",
+        };
+        format!("{function}({file}, hive_partitioning = false{options})")
     }
 
-    /// The same reader, deciding from every row instead of the first 20,480.
-    /// Not for the SQL tab's view: a view binds again on every prepare, and the
-    /// live check prepares after every keystroke ([`FullScan`]).
+    pub(crate) fn reader(self, file: &str) -> String {
+        self.read_with(file, "")
+    }
+
+    /// The SQL tab uses pinned options so live checks never repeat a full scan.
     fn full_scan_reader(self, file: &str) -> String {
         match self {
-            FileFormat::Parquet => self.reader(file),
-            FileFormat::Csv => format!("read_csv({file}, sample_size = -1)"),
-            FileFormat::Json => format!("read_json({file}, sample_size = -1)"),
+            Self::Parquet => self.reader(file),
+            Self::Csv | Self::Json => self.read_with(file, ", sample_size = -1"),
         }
     }
 }
@@ -179,7 +182,7 @@ fn load_full_scan(db: &raw::RawDb, format: FileFormat, file: &str) -> Result<Ful
         )
         .map_err(|e| e.to_string())?;
     Ok(FullScan {
-        pinned_reader: format!("read_json({file}, columns = {{{columns}}})"),
+        pinned_reader: format.read_with(file, &format!(", columns = {{{columns}}}")),
         dialect: None,
     })
 }
@@ -202,8 +205,8 @@ fn pinned_csv_reader(conn: &Connection, file: &str) -> Result<(String, (String, 
         |r| {
             let delimiter: String = r.get(0)?;
             let header: bool = r.get(6)?;
-            let mut reader = format!(
-                "read_csv({file}, auto_detect = false, delim = {}, quote = {}, escape = {}, new_line = {}, comment = {}, skip = {}, header = {header}, columns = {{{}}}",
+            let mut options = format!(
+                ", auto_detect = false, delim = {}, quote = {}, escape = {}, new_line = {}, comment = {}, skip = {}, header = {header}, columns = {{{}}}",
                 option(delimiter.clone()),
                 option(r.get(1)?),
                 option(r.get(2)?),
@@ -217,11 +220,10 @@ fn pinned_csv_reader(conn: &Connection, file: &str) -> Result<(String, (String, 
                 ("timestampformat", r.get::<_, Option<String>>(9)?),
             ] {
                 if let Some(v) = value.filter(|v| v != "(empty)") {
-                    reader.push_str(&format!(", {name} = {}", sql_literal(&v)));
+                    options.push_str(&format!(", {name} = {}", sql_literal(&v)));
                 }
             }
-            reader.push(')');
-            Ok((reader, (delimiter, header)))
+            Ok((FileFormat::Csv.read_with(file, &options), (delimiter, header)))
         },
     )
     .map_err(|e| e.to_string())
@@ -487,7 +489,10 @@ impl ParquetSession {
         if row_numbers {
             let rn = match format {
                 FileFormat::Parquet => {
-                    format!("SELECT * FROM read_parquet({file}, file_row_number = true)")
+                    format!(
+                        "SELECT * FROM {}",
+                        format.read_with(&file, ", file_row_number = true")
+                    )
                 }
                 FileFormat::Csv | FileFormat::Json => {
                     "SELECT *, rowid AS file_row_number FROM file_rows".to_string()
@@ -835,7 +840,7 @@ pub(crate) mod tests {
         assert_eq!(
             schema,
             "-- CSV file: people.tsv\n-- Rows: 2\n-- Delimiter: tab\n-- Header row: yes\n\
-             CREATE VIEW data AS SELECT * FROM read_csv('people.tsv')"
+             CREATE VIEW data AS SELECT * FROM read_csv('people.tsv', hive_partitioning = false)"
         );
     }
 
@@ -908,7 +913,7 @@ pub(crate) mod tests {
             s.get_schema()[0].sql.clone().unwrap(),
             format!(
                 "-- CSV file: late.csv\n-- Rows: {}\n-- Delimiter: ','\n-- Header row: yes\n\
-                 CREATE VIEW data AS SELECT * FROM read_csv('late.csv', sample_size = -1)",
+                 CREATE VIEW data AS SELECT * FROM read_csv('late.csv', hive_partitioning = false, sample_size = -1)",
                 SAMPLED + 1
             )
         );
@@ -982,7 +987,7 @@ pub(crate) mod tests {
             .sql
             .as_deref()
             .unwrap()
-            .ends_with("read_json('late.jsonl', sample_size = -1)"));
+            .ends_with("read_json('late.jsonl', hive_partitioning = false, sample_size = -1)"));
     }
 
     #[test]
@@ -1035,6 +1040,30 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn directory_keys_do_not_change_file_cells() {
+        let root = scratch_dir("folder-keys");
+        let dir = root.path().join("year=2025/extra=42");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("x.csv"), "year\n2023\n2024\n").unwrap();
+        std::fs::write(dir.join("x.json"), r#"[{"year":2023},{"year":2024}]"#).unwrap();
+        Connection::open_in_memory()
+            .unwrap()
+            .execute_batch(&format!(
+                "COPY (SELECT * FROM (VALUES (2023),(2024)) t(year)) TO {} (FORMAT parquet)",
+                sql_literal(dir.join("x.parquet").to_str().unwrap())
+            ))
+            .unwrap();
+        for name in ["x.csv", "x.json", "x.parquet"] {
+            let session = ParquetSession::open(dir.join(name).to_str().unwrap()).unwrap();
+            assert_eq!(
+                every_cell(&session),
+                [vec![Some("2023".into())], vec![Some("2024".into())]],
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
     fn a_bracketed_file_name_opens_that_file_and_not_its_glob_match() {
         // Unescaped, the pattern `t[1].csv` matched `t1.csv` and that file
         // was shown; the literal name was read only when nothing matched.
@@ -1055,7 +1084,10 @@ pub(crate) mod tests {
             assert_eq!(every_cell(&s), one_cell("1"), "{opened}");
             let schema = s.get_schema()[0].sql.clone().unwrap();
             let shown = opened.replace('[', "[[]");
-            assert!(schema.ends_with(&format!("('{shown}')")), "{schema}");
+            assert!(
+                schema.ends_with(&format!("('{shown}', hive_partitioning = false)")),
+                "{schema}"
+            );
         }
     }
 
@@ -1186,7 +1218,7 @@ pub(crate) mod tests {
         assert!(schema.contains("-- Row groups: "), "{schema}");
         assert!(schema.contains("-- Compression: SNAPPY"), "{schema}");
         assert!(
-            schema.ends_with("read_parquet('fixture.parquet')"),
+            schema.ends_with("read_parquet('fixture.parquet', hive_partitioning = false)"),
             "{schema}"
         );
     }

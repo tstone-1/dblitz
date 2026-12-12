@@ -1,5 +1,5 @@
-//! The `#[tauri::command]` functions the webview invokes. Each one picks the
-//! SQLite or the Parquet backend and keeps no logic of its own beyond that.
+//! The `#[tauri::command]` functions the webview invokes. Adapters dispatch to
+//! the active backend, translate export types and update native window and recent-file state.
 
 use crate::config::{self, FileConfig};
 use crate::db::{

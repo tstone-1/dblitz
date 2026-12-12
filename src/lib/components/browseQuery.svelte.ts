@@ -114,6 +114,7 @@ export function createBrowseQuery(deps: BrowseQueryDeps) {
   // read/write would trigger downstream effects).
   let lastFilterState = "";
   let selectionRequest = 0;
+  let pendingColumn: string | undefined;
   let filterDebounce: ReturnType<typeof setTimeout> | null = null;
 
   function buildFilters(): ColumnFilter[] {
@@ -285,9 +286,19 @@ export function createBrowseQuery(deps: BrowseQueryDeps) {
     return JSON.stringify([deps.getGlobalFilter().trim(), buildFilters()]);
   }
 
-  function debouncedReload(): void {
+  function debouncedReload(editedColumn?: string): void {
+    // Delay only this draft. Leave a pending edit to another field scheduled.
+    if (editedColumn !== undefined) {
+      const field = deps.getColumnFilters()[editedColumn];
+      if (field && hasIncompleteOperator(field.value, field.is_regex)) {
+        if (pendingColumn === editedColumn) cancelDebounce();
+        return;
+      }
+    }
+    const singleField = !filterDebounce || pendingColumn === editedColumn;
     cancelDebounce();
-    if (hasIncompleteFilter() || filterMemoKey() === lastFilterState) return;
+    if (filterMemoKey() === lastFilterState) return;
+    pendingColumn = singleField ? editedColumn : undefined;
     filterDebounce = setTimeout(() => {
       filterDebounce = null;
       void reloadData();

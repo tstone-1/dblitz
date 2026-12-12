@@ -55,6 +55,22 @@ afterEach(() => {
 });
 
 describe("UpdateState.check", () => {
+  it("keeps a dismissed manual offer when the launch timer fires", async () => {
+    vi.useFakeTimers();
+    getPrefMock.mockResolvedValue(true);
+    const offer = pending();
+    checkMock.mockResolvedValue(offer);
+    const state = new UpdateState();
+    state.scheduleStartupCheck();
+    await state.check("manual");
+    state.dismiss();
+    await vi.advanceTimersByTimeAsync(STARTUP_CHECK_DELAY_MS);
+    expect(checkMock).toHaveBeenCalledOnce();
+    expect(offer.close).not.toHaveBeenCalled();
+    expect(state.phase.kind).toBe("available");
+    expect(state.showBar).toBe(false);
+  });
+
   it("reports up to date when no update is offered", async () => {
     checkMock.mockResolvedValue(null);
     const state = new UpdateState();

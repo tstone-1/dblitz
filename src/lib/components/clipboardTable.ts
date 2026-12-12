@@ -136,6 +136,7 @@ export async function writeClipboardTable(
   clipboard: ClipboardWriter,
   ClipboardItemCtor: (typeof globalThis)["ClipboardItem"] | undefined = globalThis.ClipboardItem,
 ): Promise<void> {
+  const request = latestCopy;
   if (clipboard.write && ClipboardItemCtor && typeof Blob !== "undefined") {
     try {
       const item = new ClipboardItemCtor({
@@ -145,7 +146,8 @@ export async function writeClipboardTable(
       await clipboard.write([item]);
       return;
     } catch {
-      // Fall through to the plain-text path below.
+      // A native copy may have taken ownership while the rich write waited.
+      if (request !== latestCopy) return;
     }
   }
   await clipboard.writeText(table.text);

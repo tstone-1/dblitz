@@ -73,6 +73,7 @@ export class UpdateState {
    */
   checkAtStartup = $state(true);
 
+  #manualCheckStarted = false;
   #pending: PendingUpdate | null = null;
   #preferenceRevision = 0;
   #confirmedPreference = true;
@@ -160,7 +161,8 @@ export class UpdateState {
     const timer = setTimeout(() => {
       void (async () => {
         await preference;
-        if (!cancelled && this.checkAtStartup) await this.check("startup");
+        if (!cancelled && this.checkAtStartup && !this.#manualCheckStarted)
+          await this.check("startup");
       })();
     }, STARTUP_CHECK_DELAY_MS);
     return () => {
@@ -186,6 +188,10 @@ export class UpdateState {
     // same install path for no benefit.
     if (this.busy) return;
 
+    if (origin === "manual") {
+      this.#manualCheckStarted = true;
+      this.dismissed = false;
+    }
     this.phase = { kind: "checking" };
     try {
       await this.#discardPending();

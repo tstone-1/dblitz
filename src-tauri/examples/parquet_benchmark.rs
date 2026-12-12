@@ -34,9 +34,18 @@ const DEFAULT_REPEATS: usize = 5;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let rows = arg(1).unwrap_or(DEFAULT_ROWS);
     let chunk = arg(2).unwrap_or(DEFAULT_CHUNK_SIZE);
-    let repeats = arg(3).map(|r| r as usize).unwrap_or(DEFAULT_REPEATS);
+    let repeats = arg(3)
+        .map(usize::try_from)
+        .transpose()?
+        .unwrap_or(DEFAULT_REPEATS);
     let extra = arg(4).unwrap_or(0);
 
+    if rows <= 0 || chunk <= 0 || repeats == 0 || extra < 0 {
+        return Err(
+            "Expected positive benchmark sizes and repeat count and nonnegative extra columns"
+                .into(),
+        );
+    }
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("bench.parquet");
     let path_str = path.to_str().expect("temp path is UTF-8");

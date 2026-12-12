@@ -25,7 +25,7 @@ describe("openSucceeded", () => {
     // already open. Checking the path alone would pass this.
     expect(
       openSucceeded({
-        requestedPath: "/new.sqlite",
+        requestedPath: "/old.sqlite",
         dbPath: "/old.sqlite",
         error: "not a database",
       }),

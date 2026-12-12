@@ -24,7 +24,7 @@ inspecting local data files quickly and safely.
 
 ### Read-only by design
 
-Four layers enforce it, and each one would be enough on its own:
+Four layers work together to keep SQLite files read-only.
 
 1. Connections open with `SQLITE_OPEN_READ_ONLY`.
 2. The URI carries `?immutable=1`, so SQLite treats the file as a frozen
@@ -34,8 +34,8 @@ Four layers enforce it, and each one would be enough on its own:
    (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `CREATE`, `ALTER`, …) with a clear
    message, and a SQLite authorizer denies `ATTACH`, `DETACH` and transactions
    at the engine level.
-4. Only read-only introspection pragmas are accepted at all, so something like
-   `PRAGMA journal_mode=wal` is refused before it reaches the engine.
+4. The SQLite authorizer allows only introspection pragmas in user queries.
+   It rejects `PRAGMA journal_mode=wal` during statement preparation.
 
 `SECURITY.md` treats a way through **any** of the four as a real finding.
 
@@ -150,7 +150,8 @@ are served from what it built.
 Opening the file took 45.7 ms. A sort of a file this size is materialized once
 per view into a temporary DuckDB file in the OS cache directory (3.2 GB for the
 file above) and deleted when the file is closed; the file you opened is never
-written. Up to 200 million cells (rows x columns) a sort keeps only the order
+written. For files with at most 20 million rows and 200 million cells
+(rows x columns), a sort keeps only the order
 of the rows and reads each page from the file, because copying the columns
 costs more than sorting them: a generated file of 700,000 rows x 100 columns
 shows its first sorted page in 0.15 s that way, against 5.4-7.3 s

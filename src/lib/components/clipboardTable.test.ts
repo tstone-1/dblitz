@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   beginClipboardCopy,
+  cancelPendingClipboardCopy,
   serializeClipboardTable,
   writeClipboardTable,
   type ClipboardTable,
@@ -127,11 +128,44 @@ describe("writeClipboardTable", () => {
   }) as unknown as typeof globalThis.ClipboardItem;
 
   it("writes both representations when the rich clipboard API is available", async () => {
-    const write = vi.fn(async () => {});
+    const write = vi.fn(async (_items: ClipboardItem[]) => {});
     const writeText = vi.fn(async () => {});
     await writeClipboardTable(table, { write, writeText }, FakeItem);
 
     expect(write).toHaveBeenCalledOnce();
+    const [item] = write.mock.calls[0][0] as unknown as { data: Record<string, Blob> }[];
+    expect(Object.keys(item.data).sort()).toEqual(["text/html", "text/plain"]);
+    for (const [mime, body] of [
+      ["text/html", table.html],
+      ["text/plain", table.text],
+    ]) {
+      expect(item.data[mime].type).toBe(mime);
+      expect(await item.data[mime].text()).toBe(body);
+    }
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("does not overwrite a newer native copy after a rich write fails", async () => {
+    const rich = Promise.withResolvers<void>();
+    const started = Promise.withResolvers<void>();
+    const writeText = vi.fn(async () => {});
+    const result = beginClipboardCopy()(() =>
+      writeClipboardTable(
+        table,
+        {
+          write: () => {
+            started.resolve();
+            return rich.promise;
+          },
+          writeText,
+        },
+        FakeItem,
+      ),
+    );
+    await started.promise;
+    cancelPendingClipboardCopy();
+    rich.reject(new Error("denied"));
+    expect(await result).toBe(false);
     expect(writeText).not.toHaveBeenCalled();
   });
 

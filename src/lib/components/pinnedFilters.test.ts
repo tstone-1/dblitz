@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ColumnFilterValue, ViewConfig } from "#lib/ipc.ts";
-import { createPinnedFilters } from "./pinnedFilters.svelte";
+import { createPinnedFilters, livePinnedFilters } from "./pinnedFilters.svelte";
 
 // A plain in-memory stand-in for the store's getTableConfig / updateTableConfig.
 // pinnedFilters is fully injected, so its tests need no store and no mocked
@@ -29,6 +29,18 @@ function makeConfigStore(seed: Record<string, ViewConfig> = {}) {
 }
 
 describe("createPinnedFilters", () => {
+  it("restores only complete segments and preserves regex operators", () => {
+    const cfg = makeConfigStore().getConfig("items");
+    cfg.pinned_filters = {
+      a: { value: ">", is_regex: false },
+      b: { value: ">10;>", is_regex: false },
+      c: { value: ">", is_regex: true },
+    };
+    expect(livePinnedFilters(cfg, ["a", "b", "c"])).toEqual({
+      b: { value: ">10", is_regex: false },
+      c: { value: ">", is_regex: true },
+    });
+  });
   it("pins and unpins a column filter", () => {
     const store = makeConfigStore();
     let columnFilters: Record<string, ColumnFilterValue> = {
