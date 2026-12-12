@@ -530,3 +530,76 @@ it("keeps an older release retry from replacing a newer Homebrew cask", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Keep mutations in memory. An unrelated job always contains the same command,
+// so widening the check to the entire workflow makes the negative control fail.
+describe("required commands belong to their own job and step", () => {
+  const fixtures = "python3 scripts/test-update-manifest.py";
+  const mac = "Verify the macOS build is signed, notarized and stapled";
+  const win = "Verify the Windows build is signed";
+  const manifest = "Check the updater manifest covers every platform";
+  const dmg = "Notarize and staple the macOS DMG";
+  const checks = [
+    ["frontend", "Type check", "npm run check"],
+    ["frontend", "Unit tests", "npm test"],
+    ["frontend", "Build", "npm run build"],
+    ["frontend", "Test signed updater fixtures", fixtures],
+    ["backend", "Format check", "cargo fmt --check"],
+    ["backend", "Clippy", "cargo clippy --all-targets --all-features -- -D warnings"],
+    ["backend", "Tests", "cargo test"],
+    [
+      "smoke",
+      "Build app (debug profile, bundled frontend assets)",
+      "npx tauri build --debug --no-bundle",
+    ],
+    ["smoke", "Run smoke test", "xvfb-run --auto-servernum node scripts/smoke-test.mjs"],
+  ];
+  const release = [
+    ["preflight", "Test signed updater fixtures", fixtures],
+    ["quality", "Run quality gate", "npm run quality"],
+    ["build", win, "scripts/verify-signature.ps1 -Signer $signer -Path $setup, $portable"],
+    ["build", win, "scripts/verify-signature.ps1 -Signer $signer -Path $installed.FullName"],
+    ["build", mac, 'xcrun stapler validate "$APP"'],
+    [
+      "build",
+      mac,
+      'codesign -dv --verbose=4 "$APP" 2>&1 | grep -q "Authority=Developer ID Application" \\',
+    ],
+    ["build", mac, 'codesign -dv --verbose=4 "$APP" 2>&1 | grep -q "flags=.*runtime" \\'],
+    [
+      "build",
+      mac,
+      'spctl -a -vvv -t exec "$APP" 2>&1 | grep -q "source=Notarized Developer ID" \\',
+    ],
+    ["build", dmg, 'xcrun stapler staple "$DMG"'],
+    ["build", dmg, 'spctl -a -vvv -t open --context context:primary-signature "$DMG" 2>&1 \\'],
+    ...["manifest/previous-config.json", "src-tauri/tauri.conf.json"].map((path) => [
+      "publish",
+      manifest,
+      'python3 scripts/verify-update-manifest.py manifest "${GITHUB_REF_NAME#v}" ' + path,
+    ]),
+  ];
+  for (const [file, requirements] of Object.entries({ checks, release })) {
+    const source = readText(`.github/workflows/${file}.yml`).replaceAll("\r\n", "\n");
+    it.each(requirements)(file + " / %s / %s requires %s", (job, name, command) => {
+      function owner(text: string) {
+        return step(jobs(text).get(job) ?? "", name);
+      }
+      function count(text: string) {
+        return runBlocks(owner(text))
+          .flatMap((block) => block.split("\n"))
+          .filter((line) => line.trim() === command).length;
+      }
+      expect(count(source)).toBe(1);
+      const block = owner(source);
+      expect(source.split(block)).toHaveLength(2);
+      const mutant =
+        source.replace(block, () => block.replace(command, "echo removed")) +
+        "\n  unrelated:\n    steps:\n      - name: Other\n        run: |\n          " +
+        command +
+        "\n";
+      expect(mutant).toContain(command);
+      expect(count(mutant)).toBe(0);
+    });
+  }
+});
