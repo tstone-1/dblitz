@@ -5,6 +5,40 @@ All notable changes to dblitz will be documented in this file.
 Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 (e.g., `26.4.0` = first April 2026 release).
 
+## [26.12.3] - 2026-12-12
+
+### Fixed
+
+- A CSV, JSON or Parquet file in a folder whose name looks like `key=value` (for example
+  `year=2025`) now shows the values in the file. The folder name was read as a partition key,
+  which added columns and could replace a column of the same name with the folder's value.
+- Sorting and filtering a SQLite table with 2,000 columns now works instead of failing
+  with SQLite's column limit.
+- Cancel in Browse Data no longer stops a query running in Execute SQL, and the reverse.
+  Opening another file still stops both.
+- A filter that is still being typed (an operator with no value yet) can no longer be
+  saved as a pinned filter, and a pinned filter saved by an earlier version is applied
+  without its unfinished part. Typing an incomplete filter in one column no longer holds
+  back a finished filter in another column.
+- In Execute SQL, the live check underlines a syntax error in the second or later
+  statement at the right place instead of in the first statement.
+- SQL completion and the "Replace with" quick fix quote SQLite names with backticks, so a
+  quoted name can no longer turn into a string literal; backticks inside a name are doubled.
+- Column widths in Execute SQL follow the column position, so two result columns with the
+  same name no longer share one width.
+- Find in the grid clears its status line when the table or result changes.
+- A plain-text copy no longer overwrites a newer copy made while the formatted copy was
+  still pending.
+- A manual "Check for updates" is no longer repeated by the startup check, and it shows the
+  update bar again after the bar was dismissed.
+- When the settings file cannot be read, dblitz no longer replaces it with default settings
+  when it saves a setting or the recent-files list.
+
+### Changed
+
+- Updated Rust and frontend dependencies within their ranges, among them `serde` 1.0.230,
+  `jiff` 1.1.1 and `@sveltejs/kit` 3.5.2.
+
 ## [26.12.2] - 2026-12-11
 
 ### Changed
