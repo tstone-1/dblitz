@@ -778,10 +778,15 @@ Check the staged diff and substitute the actual version before publishing.
   test "$(git branch --show-current)" = main
   git commit -m "Release vYY.M.MICRO: Brief description"
   sha=$(git rev-parse HEAD)
-  git push origin "$sha:refs/heads/main"
+  git push origin "${sha}:refs/heads/main" || exit 1
   echo "Release commit $sha"
 )
 ```
+
+Keep the braces in `"${sha}:refs/heads/main"`. In zsh, `"$sha:r..."` applies the
+`:r` modifier, so the push names a ref that does not exist and fails. On
+26.12.3 the block also went on to print "Release commit" after that failure, so
+the push carries its own `|| exit 1` instead of relying on `set -e` alone.
 
 Wait for Checks on that push. Use the printed full commit ID below. If the run
 is absent, still running or failed, stop and check again before tagging. The
