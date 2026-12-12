@@ -99,6 +99,7 @@ pub struct DbState {
     /// object: 109 ms per scroll chunk on a warm 5M-row table here.
     /// Cleared alongside the other table-keyed caches on open and close.
     pub(super) table_counts: Mutex<HashMap<String, i64>>,
+    pub(crate) sql_generation: AtomicU64,
     pub(super) query_generation: AtomicU64,
     /// Handle to interrupt whatever statement is currently executing on
     /// `conn`. Independent of `conn`'s own mutex, so calling `.interrupt()`
@@ -128,8 +129,8 @@ impl Default for DbState {
 }
 
 impl DbState {
-    /// The generation a query must still be under for its result to be
-    /// published; bumped by every open and every cancel. `pub` only so the
+    /// The generation a Browse query must still be under for its result to be
+    /// published; bumped by every open and Browse cancel. `pub` only so the
     /// benchmark examples can call the shipped build functions, which take it
     /// as a parameter - passing a stale value makes them report cancellation.
     pub fn current_query_generation(&self) -> u64 {
@@ -158,7 +159,7 @@ impl DbState {
         self.parquet.lock().clone()
     }
 
-    /// The generation counter, for the Parquet backend's cancellation checks.
+    /// The Browse generation counter, for the Parquet backend's cancellation checks.
     pub(crate) fn generation(&self) -> &AtomicU64 {
         &self.query_generation
     }
@@ -171,6 +172,7 @@ impl DbState {
             rowid_indexes: Mutex::new(HashMap::new()),
             ordered_rows: Mutex::new(HashMap::new()),
             table_counts: Mutex::new(HashMap::new()),
+            sql_generation: AtomicU64::new(0),
             query_generation: AtomicU64::new(0),
             interrupt_handle: Mutex::new(None),
             aux_interrupt_handle: Mutex::new(None),

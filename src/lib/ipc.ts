@@ -230,9 +230,9 @@ export function countRows(args: CountRowsArgs): Promise<number> {
   return invoke<number>("count_rows", { ...args });
 }
 
-/** Cancel any in-flight query/count/SQL statement. */
-export function cancelQueries(): Promise<void> {
-  return invoke("cancel_queries");
+/** Stop only the requests owned by this tab. */
+export function cancelQueries(tab: "browse" | "sql"): Promise<void> {
+  return invoke("cancel_queries", { tab });
 }
 
 /**

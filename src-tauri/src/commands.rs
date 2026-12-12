@@ -56,9 +56,19 @@ pub(crate) fn close_database(app: AppHandle, state: State<'_, Arc<DbState>>) {
     set_window_db_marker(&app, None);
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum QueryTab {
+    Browse,
+    Sql,
+}
+
 #[tauri::command]
-pub(crate) fn cancel_queries(state: State<'_, Arc<DbState>>) {
-    db::cancel_queries(&state);
+pub(crate) fn cancel_queries(state: State<'_, Arc<DbState>>, tab: QueryTab) {
+    match tab {
+        QueryTab::Browse => db::cancel_browse(&state),
+        QueryTab::Sql => db::cancel_sql(&state),
+    }
 }
 
 /// Percent done of a view still being prepared, polled by Browse Data while a
@@ -244,7 +254,7 @@ pub(crate) fn count_rows(
 #[tauri::command(async)]
 pub(crate) fn execute_sql(state: State<'_, Arc<DbState>>, sql: String) -> SqlResult {
     match state.parquet_session() {
-        Some(pq) => pq.execute_sql(&sql, state.generation()),
+        Some(pq) => pq.execute_sql(&sql, &state.sql_generation),
         None => db::execute_sql(&state, &sql),
     }
 }

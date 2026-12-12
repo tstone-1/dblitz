@@ -118,7 +118,7 @@
     // fetched so far (partial results this component already renders). `running`
     // clears in executeSql's finally when that resolves.
     try {
-      await cancelQueries();
+      await cancelQueries("sql");
     } catch (e) {
       appState.error = String(e);
     }

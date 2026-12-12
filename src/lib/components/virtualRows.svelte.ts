@@ -251,14 +251,8 @@ export function createVirtualRows<S = void>(deps: VirtualRowsDeps<S>) {
       () => {},
       (e: unknown) => {
         const message = String(e);
-        // `cancel_queries` bumps a backend generation shared by BOTH tabs, so
-        // cancelling a SQL-tab query rejects any browse chunk fetch that happens
-        // to be in flight -- with this epoch still current, so the isCurrent
-        // guard alone does not filter it. That is a successful user action, not
-        // a failure: the chunk simply isn't cached, and the next render calls
-        // getRow() again and refetches it. Reporting it would put a red error
-        // bar up for pressing Cancel -- and latching it would make a cancel
-        // permanently blank the rows it interrupted.
+        // A cancelled fetch (for example during a failed open) is
+        // retryable. Latching it would permanently blank those rows.
         if (!isCurrent(myEpoch) || isCancelledQueryError(message)) return;
         failedChunks.add(chunkIdx);
         deps.setError(message);

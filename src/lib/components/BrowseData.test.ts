@@ -146,6 +146,7 @@ it("applies hidden pins and presets, then discards pending edits on a same-table
   try {
     await openDatabase("first.db");
     await settle();
+    expect(invoke).toHaveBeenCalledWith("cancel_queries", { tab: "browse" });
     expect(cells()).toEqual(["1", "apple", "2", "pear"]);
     type(".col-filter-input", "2");
     click(".filter-pin-btn");

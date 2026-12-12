@@ -263,9 +263,6 @@ describe("createVirtualRows", () => {
   });
 
   it("does not surface a cancellation by a newer request as an error", async () => {
-    // cancel_queries bumps a backend generation shared by the browse and SQL
-    // tabs, so cancelling a SQL query rejects an in-flight browse chunk fetch
-    // whose epoch is still current. That must not raise the error bar.
     const errors: string[] = [];
     const rows = createVirtualRows({
       defer: runNow,
@@ -597,9 +594,6 @@ describe("createVirtualRows", () => {
   });
 
   it("does not latch a chunk cancelled by a newer request", async () => {
-    // Pressing Cancel in the SQL tab rejects an in-flight browse chunk. That is
-    // a successful user action; latching it would blank the rows it interrupted
-    // until the next reload.
     let attempt = 0;
     const rows = createVirtualRows({
       defer: runNow,

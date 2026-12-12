@@ -222,7 +222,7 @@
     updateTableConfig,
     queryTable,
     countRows,
-    cancelQueries,
+    cancelQueries: () => cancelQueries("browse"),
     tick,
     applyAutoWidths: () => applyAutoWidths(),
   });

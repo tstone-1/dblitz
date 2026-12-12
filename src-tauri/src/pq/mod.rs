@@ -582,8 +582,16 @@ impl ParquetSession {
     /// Breaks whatever either instance is running. Independent of the
     /// connection locks, so it never waits behind the query it is stopping.
     pub fn interrupt(&self) {
+        self.interrupt_browse();
+        self.interrupt_sql();
+    }
+
+    pub(crate) fn interrupt_browse(&self) {
         self.browse_interrupt.interrupt();
         self.builder.interrupt();
+    }
+
+    pub(crate) fn interrupt_sql(&self) {
         self.classifier_interrupt.interrupt();
         self.sql_interrupt.interrupt();
     }

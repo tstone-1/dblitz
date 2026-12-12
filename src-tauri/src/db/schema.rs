@@ -1,6 +1,5 @@
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::{Connection, OpenFlags};
-use std::sync::atomic::Ordering;
 use tracing::{error, info, warn};
 
 use super::clear_caches;
@@ -139,17 +138,7 @@ pub(super) fn open_read_only_connection(uri: &str) -> Result<Connection, String>
 
 pub fn open_database(state: &DbState, path: &str) -> Result<Vec<TableInfo>, String> {
     info!(path, "Opening database (read-only, immutable)");
-    state.query_generation.fetch_add(1, Ordering::Relaxed);
-    // Interrupt any query still running against either previous connection so
-    // this open doesn't block waiting for a lock behind it, and so a grinding
-    // query on the old file doesn't keep running pointlessly once the user has
-    // moved on to a new one.
-    if let Some(handle) = state.interrupt_handle.lock().as_ref() {
-        handle.interrupt();
-    }
-    if let Some(handle) = state.aux_interrupt_handle.lock().as_ref() {
-        handle.interrupt();
-    }
+    super::cancel_queries(state);
     let uri = path_to_sqlite_uri(path);
     // Two connections on the same frozen snapshot: `conn` serves Browse Data
     // (and owns the table-keyed caches), `aux_conn` serves the SQL tab and the

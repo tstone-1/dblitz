@@ -464,10 +464,7 @@ describe("createBrowseQuery.reloadData", () => {
     expect(h.state.totalRows).toBe(7);
   });
 
-  it("re-issues a first chunk the SQL tab's Cancel stopped, instead of failing the view", async () => {
-    // cancel_queries is shared by both tabs: Cancel in the SQL tab rejects a
-    // Browse first chunk in flight with this epoch still current. Treated as
-    // a failure, it zeroed the row count under a red error bar.
+  it("re-issues a cancelled first chunk when the view remains current", async () => {
     let calls = 0;
     const h = harness({
       queryTable: (args) => {
@@ -500,7 +497,7 @@ describe("createBrowseQuery.reloadData", () => {
     expect(h.state.loading).toBe(false);
   });
 
-  it("re-issues a row count the SQL tab's Cancel stopped", async () => {
+  it("re-issues a cancelled row count while the view remains current", async () => {
     let countCalls = 0;
     const h = harness({
       queryTable: (args) =>

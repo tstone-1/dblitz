@@ -182,15 +182,10 @@ export function createBrowseQuery(deps: BrowseQueryDeps) {
    * Runs `run`, and once more if it was stopped by `cancel_queries` while this
    * epoch is still current.
    *
-   * `cancel_queries` is shared by Browse and the SQL tab, so pressing Cancel on
-   * a SQL query also stops a Browse first chunk or row count that happens to
-   * be in flight. With the epoch still current nobody asked to stop THIS
-   * query, and failing it zeroed the view under a red error bar. A cancel that
-   * Browse issued itself comes from a newer reload, which has already moved
-   * the epoch, so it is not retried. One retry only: a second cancel is
-   * reported as the error it then is, rather than looping.
+   * A file open can still interrupt both tabs before it fails. Retry once
+   * if the previous view remains current.
    */
-  async function retryAfterSharedCancel<T>(myEpoch: number, run: () => Promise<T>): Promise<T> {
+  async function retryAfterCancel<T>(myEpoch: number, run: () => Promise<T>): Promise<T> {
     try {
       return await run();
     } catch (e) {
@@ -226,9 +221,7 @@ export function createBrowseQuery(deps: BrowseQueryDeps) {
     try {
       // Use the epoch's pinned snapshot for the first chunk AND the row count
       // so both agree with the background chunk fetches virtualRows will run.
-      const result = await retryAfterSharedCancel(myEpoch, () =>
-        loadChunk(0, deps.chunkSize, snapshot),
-      );
+      const result = await retryAfterCancel(myEpoch, () => loadChunk(0, deps.chunkSize, snapshot));
       if (!virtualRows.applyFirstChunk(myEpoch, result)) return false;
       published = true;
 
@@ -240,7 +233,7 @@ export function createBrowseQuery(deps: BrowseQueryDeps) {
           result.rows.length < deps.chunkSize ? result.rows.length : deps.chunkSize,
         );
 
-        retryAfterSharedCancel(myEpoch, () =>
+        retryAfterCancel(myEpoch, () =>
           deps.countRows({
             table,
             filters: snapshot.filters,

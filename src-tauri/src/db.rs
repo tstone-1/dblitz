@@ -66,29 +66,34 @@ pub(crate) use util::{ErrCtx, StrErr};
 #[cfg(test)]
 pub(crate) use util::path_to_sqlite_uri;
 
+// A file switch retires both tabs. Within one file each tab owns its
+// generation (queued work) and interrupt handles (blocking engine calls).
 pub fn cancel_queries(state: &DbState) {
+    cancel_browse(state);
+    cancel_sql(state);
+}
+
+pub(crate) fn cancel_browse(state: &DbState) {
     state
         .query_generation
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    // Break a query out of a blocking sqlite3_step deep inside a single row
-    // fetch (e.g. a grinding recursive CTE in execute_sql) rather than
-    // relying solely on the generation bump above, which is only observed
-    // between completed row fetches and can't interrupt one that never
-    // finishes a row.
-    //
-    // BOTH connections are interrupted. A statement grinding on one is
-    // completely invisible to the other's handle, so interrupting only the
-    // browse connection would leave a runaway recursive CTE in the SQL tab
-    // running until the process exits - and Cancel would look like it had
-    // worked, because the button is shared.
     if let Some(handle) = state.interrupt_handle.lock().as_ref() {
         handle.interrupt();
     }
+    if let Some(session) = state.parquet_session() {
+        session.interrupt_browse();
+    }
+}
+
+pub(crate) fn cancel_sql(state: &DbState) {
+    state
+        .sql_generation
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if let Some(handle) = state.aux_interrupt_handle.lock().as_ref() {
         handle.interrupt();
     }
-    if let Some(session) = state.parquet.lock().as_ref() {
-        session.interrupt();
+    if let Some(session) = state.parquet_session() {
+        session.interrupt_sql();
     }
 }
 
@@ -379,8 +384,20 @@ mod tests {
             .unwrap();
         let state = DbState::new();
 
+        let generations = || {
+            (
+                state.current_query_generation(),
+                state
+                    .sql_generation
+                    .load(std::sync::atomic::Ordering::Relaxed),
+            )
+        };
         open_database(&state, db.to_str().unwrap()).unwrap();
+        let sqlite = generations();
         open_parquet(&state, pq.to_str().unwrap()).unwrap();
+        let parquet = generations();
+        assert_ne!(sqlite.0, parquet.0);
+        assert_ne!(sqlite.1, parquet.1);
         assert!(
             state.conn.lock().is_none() && state.aux_conn.lock().is_none(),
             "a Parquet open must release the SQLite connections"
@@ -388,6 +405,8 @@ mod tests {
         assert_eq!(state.current_path.lock().as_deref(), pq.to_str());
 
         open_database(&state, db.to_str().unwrap()).unwrap();
+        assert_ne!(generations().0, parquet.0);
+        assert_ne!(generations().1, parquet.1);
         assert!(
             state.parquet_session().is_none(),
             "a SQLite open must drop the Parquet session, or its commands would keep answering"

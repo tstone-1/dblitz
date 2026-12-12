@@ -225,7 +225,7 @@ impl ResultColumnTypes {
 }
 
 pub fn execute_sql(state: &DbState, sql: &str) -> SqlResult {
-    execute_sql_at(state, sql, state.current_query_generation())
+    execute_sql_at(state, sql, state.sql_generation.load(Ordering::Relaxed))
 }
 
 fn execute_sql_at(state: &DbState, sql: &str, generation: u64) -> SqlResult {
@@ -237,7 +237,7 @@ fn execute_sql_at(state: &DbState, sql: &str, generation: u64) -> SqlResult {
     // connections are the same frozen `immutable=1` snapshot with the same
     // authorizer, so this changes nothing a query can observe.
     let guard = state.aux_conn.lock();
-    if state.current_query_generation() != generation {
+    if state.sql_generation.load(Ordering::Relaxed) != generation {
         return SqlResult::error(CANCELLED_QUERY_MESSAGE.into());
     }
     let conn = match guard.as_ref() {
@@ -271,7 +271,7 @@ fn execute_sql_at(state: &DbState, sql: &str, generation: u64) -> SqlResult {
         .collect();
     let mut observed = ResultColumnTypes::new(col_count);
     let column_types = |observed: &ResultColumnTypes| observed.column_types(&declared);
-    if state.current_query_generation() != generation {
+    if state.sql_generation.load(Ordering::Relaxed) != generation {
         return SqlResult::error(CANCELLED_QUERY_MESSAGE.into());
     }
     let query_result = stmt.query([]);
@@ -289,7 +289,7 @@ fn execute_sql_at(state: &DbState, sql: &str, generation: u64) -> SqlResult {
                         // `sqlite3_step` (e.g. a grinding recursive CTE) - this
                         // check catches the rest: a query that keeps
                         // completing rows quickly but should still stop.
-                        if state.query_generation.load(Ordering::Relaxed) != generation {
+                        if state.sql_generation.load(Ordering::Relaxed) != generation {
                             return SqlResult::partial_error(
                                 columns,
                                 rows,
@@ -801,6 +801,100 @@ mod tests {
     }
 
     #[test]
+    fn cancelling_one_tab_during_both_queries_leaves_the_other_running() {
+        use crate::db::{cancel_browse, cancel_sql, util::BOUNDED_QUERY};
+        use std::{
+            sync::{mpsc, Arc},
+            time::Duration,
+        };
+
+        for stop_sql in [true, false] {
+            let (state, path) = setup_temp_db_with_table();
+            let state = Arc::new(state);
+            let before = (
+                state.current_query_generation(),
+                state.sql_generation.load(Ordering::Relaxed),
+            );
+            // Pause Browse inside SQLite. Let Execute cancel one tab while
+            // both are stepping, without relying on wall-clock query length.
+            let (started, ready) = mpsc::channel();
+            let (resume, paused) = mpsc::channel();
+            let mut first = true;
+            state
+                .conn
+                .lock()
+                .as_mut()
+                .unwrap()
+                .progress_handler(
+                    100,
+                    Some(move || {
+                        if first {
+                            first = false;
+                            started.send(()).unwrap();
+                            return paused.recv_timeout(Duration::from_secs(10)).is_err();
+                        }
+                        false
+                    }),
+                )
+                .unwrap();
+            let weak = Arc::downgrade(&state);
+            let mut once = true;
+            state
+                .aux_conn
+                .lock()
+                .as_mut()
+                .unwrap()
+                .progress_handler(
+                    100,
+                    Some(move || {
+                        if once {
+                            once = false;
+                            let state = weak.upgrade().unwrap();
+                            if stop_sql {
+                                cancel_sql(&state);
+                            } else {
+                                cancel_browse(&state);
+                            }
+                        }
+                        false
+                    }),
+                )
+                .unwrap();
+            std::thread::scope(|scope| {
+                let browse = scope.spawn(|| {
+                    state
+                        .conn
+                        .lock()
+                        .as_ref()
+                        .unwrap()
+                        .query_row(BOUNDED_QUERY, [], |row| row.get::<_, i64>(0))
+                });
+                ready.recv_timeout(Duration::from_secs(10)).unwrap();
+                let sql = execute_sql(&state, BOUNDED_QUERY);
+                resume.send(()).unwrap();
+                let page = browse.join().unwrap();
+                if stop_sql {
+                    assert_eq!(page.unwrap(), 10000);
+                    assert_eq!(sql.error.as_deref(), Some("interrupted"));
+                    assert_eq!(before.0, state.current_query_generation());
+                    assert_ne!(before.1, state.sql_generation.load(Ordering::Relaxed));
+                } else {
+                    assert_eq!(sql.error, None);
+                    assert_eq!(sql.rows[0][0].as_deref(), Some("10000"));
+                    assert_eq!(
+                        page.unwrap_err().sqlite_error_code(),
+                        Some(rusqlite::ErrorCode::OperationInterrupted)
+                    );
+                    assert_ne!(before.0, state.current_query_generation());
+                    assert_eq!(before.1, state.sql_generation.load(Ordering::Relaxed));
+                }
+            });
+            close_database(&state);
+            std::fs::remove_file(path).unwrap();
+        }
+    }
+
+    #[test]
     fn cancel_interrupts_the_secondary_connection() {
         use crate::db::util::{cancel_while_stepping, BOUNDED_QUERY};
         let (state, path) = setup_temp_db_with_table();
@@ -1108,8 +1202,8 @@ mod tests {
     #[test]
     fn cancelled_waiter_stops_before_sql_preparation() {
         let (state, path) = setup_temp_db_with_table();
-        let generation = state.current_query_generation();
-        crate::db::cancel_queries(&state);
+        let generation = state.sql_generation.load(Ordering::Relaxed);
+        crate::db::cancel_sql(&state);
         let sql = "SELEC 2";
         assert_eq!(
             execute_sql_at(&state, sql, generation).error.as_deref(),
