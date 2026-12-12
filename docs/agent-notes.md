@@ -491,7 +491,10 @@ matched, and the release's `cancel-in-progress: false` set to `true` because
 the build job has a line of its own. Check the frontend job alone for the full test command (the Windows job runs a subset) and compare the actual Apple signing loop names, including duplicates. Each new assertion strips comment lines,
 slices to the one step or job, matches the whole expression or anchors the
 block, and must turn red on its mutation. Every assertion needs the same
-treatment: mutate the workflow, see it fail, restore.
+treatment: mutate the workflow, see it fail, restore. The command tests move
+one line at a time into an unrelated job in memory and require its own step
+to fail the check. The direct Node invocation in the native jobs also makes
+Knip discover the script. The Linux xvfb wrapper alone did not.
 
 `run:` blocks take runner values from the environment (`$GITHUB_REF_NAME`,
 `$GITHUB_REPOSITORY`, `$env:GITHUB_REF_NAME` in PowerShell) and never a
@@ -562,29 +565,34 @@ gh run rerun <run id> --failed
 
 ### The packaged-app smoke test, and exactly what it does not cover
 
-The `smoke` job (Linux) builds the real binary, launches it under `tauri-driver`
-against a generated fixture database (`scripts/smoke-test.mjs`), and asserts a row
-of that database renders in the grid. It is the only check above the webview-IPC
-seam — every vitest and cargo test runs below it — so it is what proves bundled
-assets load, the launch argument reaches `get_initial_file`,
-`open_database`/`query_table` cross IPC, and the grid paints. The fixture's
-`shout` column is `GENERATED ALWAYS AS (upper(name))` on purpose, and the job
-asserts `ALICE` renders: a regression in which PRAGMA the backend introspects with
-renders a grid one column short of its own rows, visible only in a real packaged
-run. The script has a 10-minute overall deadline, a 120-second per-request
-timeout, forwards and quotes the driver's stderr, and handles `driver.on("error")`
-so a missing `tauri-driver` is a message rather than an unhandled exception.
+Run `npx tauri build --debug --no-bundle` then `node scripts/smoke-test.mjs --native`
+on macOS and Windows x64. These checks run in the existing backend jobs. The
+Linux `smoke` job uses `xvfb-run --auto-servernum node scripts/smoke-test.mjs`
+with tauri-driver and WebKitWebDriver. Neither route needs signing credentials.
 
-**It does NOT catch removal of `connect-src ipc: http://ipc.localhost` from the
+On macOS, the Tauri CLI sets `MACOSX_DEPLOYMENT_TARGET=10.13` by default.
+Switching between that and an unset target recompiles DuckDB (381 objects).
+The backend CI job exports the same value before Clippy and tests. Keep it
+aligned if `bundle.macOS.minimumSystemVersion` or the CLI default changes.
+
+Both routes pass real files through the normal launch path, `get_initial_file`,
+`open_database` and `query_table`. Check all nine cells in order for each of
+SQLite (including a generated column) and Parquet (including LIST values).
+The native runner sets `DBLITZ_SMOKE_DIR` to isolate settings and suppress OS
+recents. A debug-only observer reads the DOM through `eval_with_callback`.
+Start observation on `PageLoadEvent::Finished`. On WKWebView an earlier call
+can queue the script without its callback, so even a populated grid times out.
+A timeout, early exit or missing snapshot fails the check. The Linux runner
+reads the grid independently using WebDriver.
+
+**Linux WebDriver does NOT catch removal of `connect-src ipc: http://ipc.localhost` from the
 CSP, and that was measured, not assumed.** The directive was deleted on a
 throwaway branch on 2026-08-05 and **all five jobs stayed green**, while a probe
 in the same run showed a cross-origin fetch still blocked — so the CSP is
 enforced and the `--debug` build is not the reason; wry's Linux IPC simply does
-not travel over a channel `connect-src` governs. That trap is a
-WebView2/WKWebView phenomenon, so closing the gap needs a **Windows leg**
-(`tauri-driver` supports Windows via `msedgedriver`). Until one exists, treat
-the `connect-src` line as guarded by review only, and do not cite this job as
-cover for it.
+not travel over a channel `connect-src` governs. The native tests exercise WebView2 and WKWebView. Their ability to catch a
+specific CSP regression needs separate evidence. `checksWorkflow.test.ts`
+checks both endpoints directly in the configured `connect-src` directive.
 
 Two things worth keeping from how that was found. **Falsifying a gate can
 disprove its scope rather than its correctness** — the job worked exactly as

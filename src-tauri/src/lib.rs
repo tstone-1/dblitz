@@ -8,6 +8,8 @@ pub mod db;
 mod launch;
 mod platform;
 mod pq;
+#[cfg(debug_assertions)]
+mod smoke;
 mod updates;
 
 use commands::update_window_title;
@@ -53,7 +55,17 @@ pub fn run() {
         )
         .try_init();
 
-    let app = tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(debug_assertions)]
+    let builder = builder.on_page_load(|view, payload| {
+        // WKWebView queues scripts before page load without their callbacks.
+        if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished)
+            && std::env::var_os("DBLITZ_SMOKE_DIR").is_some()
+        {
+            smoke::observe(view.clone());
+        }
+    });
+    let app = builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         // The updater does its HTTP work in Rust (reqwest), not the webview, so
@@ -142,7 +154,9 @@ pub fn run() {
             // session's window. The variable is already load-bearing for wry,
             // so keying on it adds no new configuration surface.
             #[cfg(debug_assertions)]
-            if std::env::var_os("TAURI_AUTOMATION").is_none() {
+            if std::env::var_os("DBLITZ_SMOKE_DIR").is_none()
+                && std::env::var_os("TAURI_AUTOMATION").is_none()
+            {
                 if let Some(window) = app.get_webview_window("main") {
                     window.open_devtools();
                 }

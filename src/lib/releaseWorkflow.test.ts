@@ -546,6 +546,8 @@ describe("required commands belong to their own job and step", () => {
     ["frontend", "Test signed updater fixtures", fixtures],
     ["backend", "Format check", "cargo fmt --check"],
     ["backend", "Clippy", "cargo clippy --all-targets --all-features -- -D warnings"],
+    ["backend", "Build native smoke binary", "npx tauri build --debug --no-bundle"],
+    ["backend", "Check native webview cells", "node scripts/smoke-test.mjs --native"],
     ["backend", "Tests", "cargo test"],
     [
       "smoke",

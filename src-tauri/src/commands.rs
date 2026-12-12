@@ -96,11 +96,13 @@ pub(crate) fn open_database(
     }
     .err_ctx(&format!("opening {path}"));
     if result.is_ok() {
-        #[cfg(windows)]
-        add_to_recent_docs(&path);
-        #[cfg(target_os = "macos")]
-        add_to_recent_docs(&app, &path);
-        config::push_recent_file(&path);
+        if !cfg!(debug_assertions) || std::env::var_os("DBLITZ_SMOKE_DIR").is_none() {
+            #[cfg(windows)]
+            add_to_recent_docs(&path);
+            #[cfg(target_os = "macos")]
+            add_to_recent_docs(&app, &path);
+            config::push_recent_file(&path);
+        }
         update_window_title(&app, Some(&path));
         #[cfg(windows)]
         set_window_db_marker(&app, Some(&path));

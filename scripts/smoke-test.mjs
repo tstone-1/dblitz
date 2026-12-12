@@ -1,11 +1,13 @@
-// Packaged-app smoke test: the one check that crosses the webview <-> IPC seam.
+// Packaged-app smoke test: crosses the webview <-> IPC seam.
 //
 // Every unit test in this repo (vitest and cargo alike) runs below that seam.
-// This script launches the real built binary under tauri-driver (WebDriver),
+// This script launches the real built binary with bundled assets,
 // hands it a generated fixture database as its launch argument, and asserts
 // that a row of that database actually renders in the grid. Passing proves the
 // whole chain: bundled assets load, `get_initial_file` delivers the argv path,
 // `open_database` and `query_table` cross IPC, and the grid renders the result.
+// Linux uses WebDriver. Windows and macOS use --native to read the rendered
+// grid through a debug-only observer, with no external browser driver.
 //
 // What it does NOT prove, established by experiment on 2026-08-05 rather than
 // by reasoning: removing `connect-src ipc: http://ipc.localhost` from the CSP
@@ -14,21 +16,23 @@
 // cross-origin fetch still blocked -- so the CSP is live, but wry's Linux IPC
 // does not travel over a channel `connect-src` governs. The trap that line
 // exists to prevent is a WebView2/WKWebView one, and catching it in CI would
-// take a Windows leg. Do not cite this script as cover for that directive.
+// take a failing mutation there. Do not cite this as proof of that directive.
 //
-// Platform: Linux (webkit2gtk-driver) and Windows only -- tauri-driver has no
-// macOS backend, which is why this runs as a Linux CI job and not in
+// WebDriver supports Linux and Windows only. Both modes use a packaged
+// debug binary, which is why they run in CI and not in
 // `npm run quality`. Requirements on Linux: the app built at
 // src-tauri/target/debug/dblitz (`npx tauri build --debug --no-bundle`),
 // `tauri-driver` and `WebKitWebDriver` on PATH (`cargo install tauri-driver`,
 // `apt install webkit2gtk-driver`), and a display -- run under
 // `xvfb-run --auto-servernum` on a headless machine.
 //
-// Usage: xvfb-run --auto-servernum node scripts/smoke-test.mjs [app-binary]
+// Usage: node scripts/smoke-test.mjs --native [app-binary]
+//        xvfb-run --auto-servernum node scripts/smoke-test.mjs [app-binary]
 //
 // Output sticks to ASCII ([OK]/[FAIL]) so it renders on any CI console.
 
-import { spawn } from "node:child_process";
+import { checkGrid } from "./smoke-grid.mjs";
+import { spawn, spawnSync } from "node:child_process";
 import { copyFileSync, mkdtempSync, rmSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -89,7 +93,32 @@ function driverDiagnostic() {
   return `last ${driverLog.length} line(s) from tauri-driver:\n  ${driverLog.join("\n  ")}`;
 }
 
-const appPath = process.argv[2] ?? join(root, "src-tauri", "target", "debug", "dblitz");
+const native = process.argv[2] === "--native";
+const appPath =
+  process.argv[native ? 3 : 2] ??
+  join(
+    root,
+    "src-tauri",
+    "target",
+    "debug",
+    process.platform === "win32" ? "dblitz.exe" : "dblitz",
+  );
+
+function readNative(path, dir) {
+  const result = spawnSync(appPath, [path], {
+    env: { ...process.env, DBLITZ_SMOKE_DIR: dir },
+    encoding: "utf8",
+    timeout: RENDER_TIMEOUT_MS,
+    killSignal: "SIGKILL",
+  });
+  if (result.error) throw result.error;
+  const snapshots = result.stdout.split(/\r?\n/).filter((line) => line.startsWith("[GRID] "));
+  if (result.status !== 0 || snapshots.length !== 1)
+    throw new Error(
+      `Expected one grid snapshot, exit ${result.status}: ${result.stdout} ${result.stderr}`,
+    );
+  return JSON.parse(snapshots[0].slice("[GRID] ".length));
+}
 
 async function webdriver(method, path, body) {
   let res;
@@ -150,6 +179,23 @@ async function main() {
   copyFileSync(join(root, "scripts", "fixtures", "smoke.parquet"), parquetPath);
   log(`fixture created at ${parquetPath}`);
 
+  const fixtures = [
+    [dbPath, "smoke.sqlite"],
+    [parquetPath, "smoke.parquet"],
+  ];
+  try {
+    if (native) {
+      for (const [path, name] of fixtures) checkGrid(readNative(path, fixtureDir), name);
+    } else {
+      await drive(fixtures);
+    }
+    console.log("[PASS] packaged-app smoke test");
+  } finally {
+    rmSync(fixtureDir, { recursive: true, force: true });
+  }
+}
+
+async function drive(fixtures) {
   // tauri-driver proxies the W3C WebDriver protocol to the platform's native
   // driver (WebKitWebDriver on Linux), launching the app itself and exporting
   // TAURI_AUTOMATION so wry puts the webview into automation mode.
@@ -259,44 +305,17 @@ async function main() {
       }
     };
 
-    let state = await openAndRender(dbPath, "alice");
-    console.log("[OK] grid renders a fixture row over production IPC");
-    if (!state.cells.includes("ALICE")) {
-      throw new Error(
-        "grid rendered the ordinary columns but not the generated one; " +
-          `cells: ${JSON.stringify(state.cells)}`,
-      );
+    for (const [path, name] of fixtures) {
+      const state = await openAndRender(path, "alice");
+      checkGrid(state, name);
+      await closeSession();
     }
-    console.log("[OK] generated column renders alongside the ordinary ones");
-    if (!state.path.includes("smoke.sqlite")) {
-      throw new Error(`toolbar path does not show the opened database: "${state.path}"`);
-    }
-    console.log("[OK] toolbar shows the opened database path");
-    await closeSession();
-
-    // Parquet goes through a different backend (DuckDB) behind the same IPC
-    // commands. The LIST cell proves cells are rendered by DuckDB and reach
-    // the grid as text.
-    state = await openAndRender(parquetPath, "alice");
-    console.log("[OK] grid renders a Parquet row over production IPC");
-    if (!state.cells.includes("[1, 2]")) {
-      throw new Error(
-        `Parquet LIST column did not render as "[1, 2]"; cells: ${JSON.stringify(state.cells)}`,
-      );
-    }
-    console.log("[OK] Parquet LIST column renders as DuckDB text");
-    if (!state.path.includes("smoke.parquet")) {
-      throw new Error(`toolbar path does not show the Parquet file: "${state.path}"`);
-    }
-    console.log("[OK] toolbar shows the opened Parquet path");
-    console.log("[PASS] packaged-app smoke test");
   } finally {
     if (sessionId) {
       // Best-effort: closing the session also closes the app.
       await webdriver("DELETE", `/session/${sessionId}`).catch(() => {});
     }
     driver.kill();
-    rmSync(fixtureDir, { recursive: true, force: true });
   }
 }
 

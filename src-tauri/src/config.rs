@@ -135,6 +135,10 @@ fn sanitize_file_config(mut config: FileConfig) -> FileConfig {
 }
 
 fn config_dir() -> PathBuf {
+    #[cfg(debug_assertions)]
+    if let Some(dir) = std::env::var_os("DBLITZ_SMOKE_DIR") {
+        return PathBuf::from(dir).join("settings");
+    }
     let base = dirs::config_dir().unwrap_or_else(|| {
         warn!("OS config directory unavailable, falling back to current working directory");
         PathBuf::from(".")

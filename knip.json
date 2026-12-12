@@ -1,6 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/smoke-test.mjs"],
   "ignoreDependencies": ["@typescript/native", "tslib"],
   "ignoreBinaries": ["pwsh", "tauri-driver"]
 }

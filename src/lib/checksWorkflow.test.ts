@@ -1,7 +1,9 @@
+import { AssertionError } from "node:assert";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { checkGrid } from "../../scripts/smoke-grid.mjs";
 import { describe, expect, it } from "vitest";
 
 // Repo root, two levels up from src/lib.
@@ -62,36 +64,43 @@ describe("checks workflow covers the frontend quality gate", () => {
   });
 });
 
-/**
- * The smoke job is the only check that crosses the webview <-> IPC seam --
- * every unit test (vitest and cargo alike) runs below it, and the defect class
- * it exists for (a CSP/capability regression that breaks production IPC while
- * dev stays healthy) is invisible to all of them. It cannot be part of
- * `npm run quality` because tauri-driver has no macOS backend, so this pin is
- * the only thing that notices the job being dropped or its steps drifting.
- */
+// The command mutations in releaseWorkflow.test.ts check each job and
+// step. Here check that the native jobs actually select both platforms.
 describe("checks workflow runs the packaged-app smoke test", () => {
-  const workflow = readText(".github/workflows/checks.yml");
+  const workflow = readText(".github/workflows/checks.yml").replaceAll("\r\n", "\n");
+  const backend = workflow.split("\n  backend:")[1]?.split("\n  smoke:")[0];
 
-  it("builds the packaged app rather than reusing the dev server", () => {
-    // --no-bundle alone would be wrong (no frontend assets); a plain build
-    // would be wrong too (bundling needs the updater signing secret). The
-    // exact flag pair is the contract.
-    expect(workflow).toContain("npx tauri build --debug --no-bundle");
+  it.each([
+    "Setup Node.js",
+    "Install dependencies",
+    "Build native smoke binary",
+    "Check native webview cells",
+  ])("selects both desktop runners for %s", (name) => {
+    expect(backend).toContain(
+      `- name: ${name}\n        if: matrix.os == 'windows-latest' || matrix.os == 'macos-latest'\n`,
+    );
   });
 
-  it("drives the built binary under a virtual display", () => {
-    expect(workflow).toContain("xvfb-run --auto-servernum node scripts/smoke-test.mjs");
+  it("preserves both IPC endpoints in the bundled content security policy", () => {
+    const config = JSON.parse(readText("src-tauri/tauri.conf.json")) as {
+      app: { security: { csp: string } };
+    };
+    const connect = config.app.security.csp
+      .split(";")
+      .map((s) => s.trim().split(/\s+/))
+      .find((tokens) => tokens[0] === "connect-src");
+    expect(connect).toEqual(expect.arrayContaining(["ipc:", "http://ipc.localhost"]));
   });
 
-  it("ships the smoke script the job invokes", () => {
-    // readText throws on a missing file, so a renamed/deleted script fails
-    // here rather than for the first time inside the CI job.
-    const script = readText("scripts/smoke-test.mjs");
-    // The assertion the whole job exists for: the script must check that real
-    // fixture data crossed IPC into the grid, not merely that a window opened.
-    expect(script).toContain(".data-cell");
-    expect(script).toContain("alice");
+  it("rejects swapped cells even with both marker values present", () => {
+    const path = "smoke.sqlite";
+    const cells = ["1", "alice", "ALICE", "2", "bravo", "BRAVO", "3", "carol", "CAROL"];
+    checkGrid({ path, cells }, path);
+    expect(() => checkGrid({ path: "other-smoke.sqlite", cells }, path)).toThrow(
+      "Wrong toolbar path",
+    );
+    [cells[4], cells[7]] = [cells[7], cells[4]];
+    expect(() => checkGrid({ path, cells }, path)).toThrow(AssertionError);
   });
 });
 
