@@ -67,6 +67,17 @@ pub(super) fn is_numeric_affinity(declared: &str) -> bool {
     true
 }
 
+pub(crate) fn export_types(mut types: Vec<String>, duckdb: bool) -> Vec<String> {
+    if duckdb {
+        for t in &mut types {
+            if !is_duckdb_numeric(t) {
+                *t = "TEXT".into();
+            }
+        }
+    }
+    types
+}
+
 /// Convert DuckDB logical types into the exporter's numeric/text convention.
 pub(crate) fn is_duckdb_numeric(t: &str) -> bool {
     (t.starts_with("DECIMAL(") && t.ends_with(')'))
@@ -704,6 +715,136 @@ mod tests {
         for name in [renamed, "dblitz_export_333.txt", "report.xlsx"] {
             assert!(managed.join(name).exists());
             assert!(custom.path().join(name).exists());
+        }
+    }
+}
+
+#[cfg(test)]
+mod fidelity {
+    use super::*;
+    use crate::{db, pq};
+    use std::io::Read;
+
+    // Check coordinates and cell types in the saved workbook, independently of
+    // both engines. In particular, "007" must survive as a string.
+    fn check_workbook(path: &str) {
+        let mut zip = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+        let mut xml = |name| {
+            let mut s = String::new();
+            zip.by_name(name).unwrap().read_to_string(&mut s).unwrap();
+            s
+        };
+        let sheet = xml("xl/worksheets/sheet1.xml");
+        let strings = xml("xl/sharedStrings.xml");
+        for (addr, value) in [("A2", 2023), ("A3", 2024)] {
+            assert!(
+                sheet.contains(&format!(r#"<c r="{addr}"><v>{value}</v></c>"#)),
+                "{sheet}"
+            );
+        }
+        assert!(!sheet.contains(r#"<c r="C2""#));
+        for (addr, value) in [
+            ("A1", "year"),
+            ("B1", "item code"),
+            ("C1", "note"),
+            ("B2", "007"),
+            ("B3", "7"),
+            ("C3", "present"),
+        ] {
+            let prefix = format!(r#"<c r="{addr}" t="s"><v>"#);
+            let (_, rest) = sheet
+                .split_once(&prefix)
+                .unwrap_or_else(|| panic!("{addr}: {sheet}"));
+            let index: usize = rest.split_once("</v>").unwrap().0.parse().unwrap();
+            let item = strings.split("<si>").skip(1).nth(index).unwrap();
+            assert!(
+                item.starts_with(&format!("<t>{value}</t></si>")),
+                "{addr}: {item}"
+            );
+        }
+    }
+
+    #[test]
+    fn known_cells_survive_browse_sql_and_both_exports() {
+        let temp = tempfile::tempdir().unwrap();
+        let dir = temp.path().join("year=2099");
+        std::fs::create_dir(&dir).unwrap();
+        let sqlite = dir.join("sample.sqlite");
+        rusqlite::Connection::open(&sqlite)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE data(year INTEGER, [item code] ANY, note TEXT) STRICT;
+             INSERT INTO data VALUES(2023,'007',NULL),(2024,7,'present');",
+            )
+            .unwrap();
+        std::fs::write(
+            dir.join("sample.csv"),
+            "year,item code,note\n2023,007,\n2024,7,present\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("sample.json"),r#"[{"year":2023,"item code":"007","note":null},{"year":2024,"item code":"7","note":"present"}]"#).unwrap();
+        duckdb::Connection::open_in_memory().unwrap().execute_batch(&format!(
+            r#"COPY (SELECT * FROM (VALUES (2023,'007',NULL),(2024,'7','present')) AS t(year,"item code",note)) TO {} (FORMAT parquet)"#,
+            pq::sql_literal(dir.join("sample.parquet").to_str().unwrap()))).unwrap();
+        for ext in ["sqlite", "csv", "json", "parquet"] {
+            let file = dir.join(format!("sample.{ext}"));
+            let path = file.to_str().unwrap();
+            let state = db::DbState::new();
+            let req = db::QueryRequest {
+                table: "data".into(),
+                offset: 0,
+                limit: 10,
+                filters: vec![],
+                global_filter: String::new(),
+                sort_column: Some("year".into()),
+                sort_asc: true,
+            };
+            let sql = r#"SELECT year,"item code",note FROM data ORDER BY year"#;
+            let duck = ext != "sqlite";
+            let (page, cols, result) = if duck {
+                db::open_parquet(&state, path).unwrap();
+                let session = state.parquet_session().unwrap();
+                (
+                    pq::query_table(&session, &req, state.generation()).unwrap(),
+                    session.get_columns("data").unwrap(),
+                    session.execute_sql(sql, state.generation()),
+                )
+            } else {
+                db::open_database(&state, path).unwrap();
+                (
+                    db::query_table(&state, &req).unwrap(),
+                    db::get_columns(&state, "data").unwrap(),
+                    db::execute_sql(&state, sql),
+                )
+            };
+            assert_eq!(result.error, None, "{ext}");
+            let browse_types = cols.into_iter().map(|c| c.col_type).collect();
+            for (headers, rows, types) in [
+                (page.columns, page.rows, browse_types),
+                (result.columns, result.rows, result.column_types),
+            ] {
+                assert_eq!(headers, ["year", "item code", "note"], "{ext}");
+                assert_eq!(
+                    rows,
+                    vec![
+                        vec![Some("2023".to_owned()), Some("007".into()), None],
+                        vec![
+                            Some("2024".into()),
+                            Some("7".into()),
+                            Some("present".into())
+                        ]
+                    ],
+                    "{ext}"
+                );
+                let values: Vec<Vec<_>> = rows
+                    .into_iter()
+                    .map(|r| r.into_iter().map(Option::unwrap_or_default).collect())
+                    .collect();
+                let book =
+                    export_to_xlsx(&headers, &values, &export_types(types, duck), temp.path())
+                        .unwrap();
+                check_workbook(&book.path);
+            }
         }
     }
 }

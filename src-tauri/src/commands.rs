@@ -280,17 +280,10 @@ pub(crate) fn export_to_xlsx(
     column_types: Option<Vec<String>>,
     engine: Option<String>,
 ) -> Result<db::XlsxExport, String> {
-    let mut types = column_types.unwrap_or_default();
-    if engine
+    let duckdb = engine
         .as_deref()
-        .map_or_else(|| state.parquet_session().is_some(), |e| e == "duckdb")
-    {
-        for t in &mut types {
-            if !db::is_duckdb_numeric(t) {
-                *t = "TEXT".into();
-            }
-        }
-    }
+        .map_or_else(|| state.parquet_session().is_some(), |e| e == "duckdb");
+    let types = db::export_types(column_types.unwrap_or_default(), duckdb);
     let dest_dir = config::resolve_export_dir().err_ctx("opening the Excel export folder")?;
     let export =
         db::export_to_xlsx(&headers, &rows, &types, &dest_dir).err_ctx("exporting to Excel")?;
