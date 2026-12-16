@@ -4,6 +4,8 @@
 
 Ranked by expected benefit to users, then by implementation effort. Each item can ship independently.
 
+All five are done; nothing from this review is open.
+
 | Rank | Added value | Effort | Round | Recommendation and acceptance check |
 | --- | --- | --- | --- | --- |
 | 1 (done) | Very high | Medium | 1, 2 | Compare Browse, SQL and exported cells with known values for SQLite, Parquet, CSV and JSON. Include conflicting folder keys, mixed SQLite storage classes, quoted names, nulls and numeric-looking text. Fail when two views agree on the same wrong answer. |
