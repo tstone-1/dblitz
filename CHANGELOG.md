@@ -5,6 +5,14 @@ All notable changes to dblitz will be documented in this file.
 Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 (e.g., `26.4.0` = first April 2026 release).
 
+## [26.12.4] - Unreleased
+
+### Fixed
+
+- On Windows, dblitz ignores WebView2 environment settings inherited from the
+  program that opened it. They could enable remote debugging or change the
+  browser runtime or profile. Administrator policies still apply.
+
 ## [26.12.3] - 2026-12-12
 
 ### Fixed

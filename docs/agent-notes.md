@@ -95,26 +95,25 @@ docstring has the launch steps. Five things each cost a retry:
   from the previous run's state. The script reads `aria-sort` and clicks until it
   says `descending`.
 
-### Inspecting a shipped build's webview (Windows)
+### Inspecting the webview on Windows
 
-A released `dblitz.exe` has no devtools: `toggle_devtools` is `cfg(debug_assertions)`
-and the F12 handler is gated on SvelteKit's `dev`. WebView2 still honours its
-environment variables though, so a **release** binary can be driven over CDP without
-rebuilding anything:
+At the start of `main`, before Tauri creates threads, dblitz removes inherited
+`WEBVIEW2_*` settings regardless of case. A launcher could otherwise select the
+runtime and profile or enable a debugger with access to the open database and
+Tauri commands. Windows registry policy still applies.
 
-```powershell
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
-$env:WEBVIEW2_USER_DATA_FOLDER = "$env:TEMP\dblitz-dbg-udf"
-Start-Process dblitz.exe -ArgumentList '"<path to a database>"'
-```
+Only a debug build with the `checks` feature accepts these settings. Release builds
+ignore them even with `--all-features`. For local inspection use the launch steps in
+`scripts/readme-screenshots.py` with the synthetic demo database. PowerShell's
+`Start-Process -Environment` scopes the settings to that launch. Close the window
+afterwards because other local processes can use the debugging port.
 
-`http://127.0.0.1:9222/json` then lists the targets, and the `webSocketDebuggerUrl`
-accepts `Runtime.enable` / `Runtime.evaluate` — enough to read
-`document.body.innerText`, call `window.__TAURI_INTERNALS__.invoke(...)` against the
-live backend, and catch `Runtime.exceptionThrown`.
+`src-tauri/tests/webview_startup.rs` compiles the binary entry point with a stand-in
+for Tauri and checks its environment in a fresh process for all four combinations
+of debug assertions and the feature. Outside Windows it selects the Windows branch
+of this portable startup code. The native Windows build still runs in CI.
 
-**This is the only way to tell a backend failure from a webview failure in a shipped
-build, and from outside they look identical.** The native window title is set by
+The native window title is set by
 `open_database` on the Rust side, so a title showing the filename proves the database
 opened even while every panel renders its "Open a SQLite database…" placeholder. That
 combination means the frontend died after a successful open — in the 26.7.5 case

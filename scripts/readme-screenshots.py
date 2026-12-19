@@ -4,10 +4,17 @@
    shows the full path and it lands in every image:
        uv run scripts/make-demo-db.py C:/demo/roastery.sqlite
        To regenerate that fixture, pass --replace.
-2. Start Vite (`npm run dev`) and a debug build with CDP enabled:
-       $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
-       $env:WEBVIEW2_USER_DATA_FOLDER = "$env:TEMP\\dblitz-shots-udf"
-       Start-Process src-tauri\\target\\debug\\dblitz.exe -ArgumentList '"C:\\demo\\roastery.sqlite"'
+2. Run npm run dev in one terminal. In another, use PowerShell 7.4+ to
+   build the debug checks binary and set CDP only for its child process:
+       Push-Location src-tauri
+       cargo build --features checks
+       Pop-Location
+       Start-Process .\\src-tauri\\target\\debug\\dblitz.exe -ArgumentList '"C:\\demo\\roastery.sqlite"' -Environment @{
+           WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=9222'
+           WEBVIEW2_USER_DATA_FOLDER = "$env:TEMP\\dblitz-shots-udf"
+       }
+   Close this instance after capture. Other local processes can inspect it.
+   Standard debug and release builds ignore these environment variables.
 3. uv run --with playwright --with pillow scripts/readme-screenshots.py [browse|sqlgif|lint ...]
 
 With no step names it runs all three and writes docs/images/.

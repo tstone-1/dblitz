@@ -8,6 +8,10 @@ license = "MIT"
 authors = ["tstone-1"]
 edition = "2021"
 
+[features]
+# Local WebView2 inspection only. Ignored unless debug assertions are enabled.
+checks = []
+
 [lib]
 name = "dblitz_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]

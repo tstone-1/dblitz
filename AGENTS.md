@@ -41,7 +41,7 @@ heading disagree, so rename them in the same commit.
 - *There is no Windows cross-check from macOS* — `ring` and `libsqlite3-sys` need MSVC; `cfg(windows)` code changed on a Mac is verified only by the Windows CI leg.
 - *A Windows machine can run the macOS gate on a Mac over ssh* — tar the uncommitted tree plus `build/` to a scratch folder and run the gate there; set `PATH` to `~/.cargo/bin`, ssh has none.
 - *README screenshots are captured by `scripts/readme-screenshots.py`* — synthetic DB at a neutral path, Vite running for a debug build, CDP capture for 2x, paste instead of typing setup text, sort persists per file.
-- *Inspecting a shipped build's webview (Windows)* — drive a release build over CDP through WebView2's environment variables, to tell a backend failure from a webview one.
+- *Inspecting the webview on Windows* — only debug builds with the explicit `checks` feature accept inherited WebView2 settings for local inspection.
 
 ### Architecture
 
