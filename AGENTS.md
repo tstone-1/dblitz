@@ -85,6 +85,7 @@ heading disagree, so rename them in the same commit.
 - *Linux jobs run on `ubuntu-24.04`, never `ubuntu-latest`* — the build image sets the glibc floor of the `.deb` and AppImage; `ubuntu-latest` moved to 26.04 in November 2026 unannounced, and a test now rejects it.
 - *The Linux build prerequisites live in one file* — `.github/tauri-linux-deps.txt`, read with an emptiness check at every apt site.
 - *The packaged-app smoke test, and exactly what it does not cover* — Linux WebDriver and native Windows and macOS checks compare rendered cells. A separate test checks both CSP endpoints.
+- *CodeQL runs as GitHub default setup, and a push during its run gets no scan* — no workflow file; alerts can sit open on fixed code, and re-applying the config starts nothing; check which commit the analyses measured.
 
 ### Security
 

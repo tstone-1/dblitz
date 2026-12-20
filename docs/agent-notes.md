@@ -604,6 +604,19 @@ the `xlsxturbo` cleanup). Keeping the other jobs enabled during the experiment
 is what turned "smoke went green" into "smoke went green *and* nothing else
 caught it either", which is the more useful result.
 
+### CodeQL runs as GitHub default setup, and a push during its run gets no scan
+
+CodeQL has no workflow file here: it is GitHub's default setup, enabled on
+2026-12-20 for Actions, JavaScript/TypeScript, Python and Rust, with a weekly
+schedule plus a scan on every push to `main`. Its first run (09:46 UTC, on
+`73df0d6`) raised six `js/incomplete-sanitization` alerts; `221b974` fixed all
+six, but it was pushed while that first run was still going, and no scan was
+started for it, so the alerts stayed open on fixed code. Re-applying the
+config with `gh api -X PATCH .../code-scanning/default-setup -f state=configured`
+does not start a scan either: it answers with the id of the old run. Read
+`gh api repos/tstone-1/dblitz/code-scanning/analyses` to see which commit the
+open alerts were measured on before treating them as live.
+
 ## Security
 
 ### Security reporting, and what is in scope
