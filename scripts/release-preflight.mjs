@@ -126,7 +126,7 @@ export function checkReleaseContract(input) {
 
   // The release notes point readers at CHANGELOG.md, so a heading still marked
   // Unreleased publishes a release that documents itself as unreleased.
-  const heading = new RegExp(`^## \\[${version.replace(/\./g, "\\.")}\\] - (.+)$`, "m").exec(
+  const heading = new RegExp(`^## \\[${RegExp.escape(version)}\\] - (.+)$`, "m").exec(
     input.changelog,
   );
   if (!heading) {

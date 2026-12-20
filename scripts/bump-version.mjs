@@ -229,7 +229,7 @@ export function bumpVersionFiles(files, version, options = {}) {
  * @param {string | undefined} releaseDate
  */
 function bumpChangelog(changelog, version, releaseDate) {
-  const esc = version.replace(/\./g, "\\.");
+  const esc = RegExp.escape(version);
   const own = new RegExp(`^(## \\[${esc}\\] - )(.+)$`, "m");
   const unreleased = /^(## \[)(\d+\.\d+\.\d+)(\] - Unreleased)$/gm;
   const pending = [...changelog.matchAll(unreleased)];

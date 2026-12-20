@@ -160,7 +160,7 @@ describe("the audit workflow runs cargo audit on a schedule", () => {
     expect(allowed.length).toBeGreaterThan(0);
     expect([...allowedInNotes()].sort()).toEqual([...allowed].sort());
     for (const entry of allowed) {
-      expect(workflow).toMatch(new RegExp(`^ {10}# ${entry.replace(/[.]/g, "\\.")} `, "m"));
+      expect(workflow).toMatch(new RegExp(`^ {10}# ${RegExp.escape(entry)} `, "m"));
     }
   });
 

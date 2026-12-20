@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { expect, it } from "vitest";
 import { highlightSqlHtml, SQL_MONO_STYLE } from "./sqlHighlightHtml";
 
@@ -20,10 +21,8 @@ it("colours keywords, strings, numbers and comments, each in the monospace font"
 it("reproduces the query text exactly, line breaks included", () => {
   const sql = "SELECT a,\n  b < 3\nFROM \"t\" WHERE x = 'it''s'";
   const html = highlightSqlHtml(sql);
-  expect(
-    html
-      .replace(/<[^>]*>/g, "")
-      .replace(/&lt;/g, "<")
-      .replace(/&amp;/g, "&"),
-  ).toBe(sql);
+  // Parsed as HTML, so every entity escapeHtml writes is decoded, not just two.
+  const host = document.createElement("div");
+  host.innerHTML = html;
+  expect(host.textContent).toBe(sql);
 });

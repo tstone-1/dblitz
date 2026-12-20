@@ -70,7 +70,7 @@ describe("statementRanges", () => {
 describe("statementAtCursor", () => {
   const pick = (docWithCursor: string) => {
     const pos = docWithCursor.indexOf("|");
-    const doc = docWithCursor.replace("|", "");
+    const doc = docWithCursor.slice(0, pos) + docWithCursor.slice(pos + 1);
     const r = statementAtCursor(doc, pos);
     return r && doc.slice(r.from, r.to);
   };
@@ -268,7 +268,7 @@ describe("sqlCompletionSource", () => {
   // actual node names rather than an assumption about them.
   function complete(docWithCursor: string, explicit = false): CompletionResult | null {
     const pos = docWithCursor.indexOf("|");
-    const doc = docWithCursor.replace("|", "");
+    const doc = docWithCursor.slice(0, pos) + docWithCursor.slice(pos + 1);
     const state = EditorState.create({ doc, extensions: [sqlLanguage] });
     const source = sqlCompletionSource(() => schema);
     return source(new CompletionContext(state, pos, explicit));
