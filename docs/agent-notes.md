@@ -15,7 +15,7 @@ Read the section before working in its area.
 
 ### Type-checking runs on TypeScript 7 through `svelte-check --tsgo`
 
-- **Type-checking runs on TypeScript 7 through `svelte-check --tsgo`, and TypeScript 6 stays installed on purpose.** svelte-check still loads TypeScript's JavaScript compiler API, which TS 7 does not have, so `typescript` stays `^6` and TS 7 is the alias `@typescript/native`. Remove neither. `npm run check` goes through `scripts/svelte-check.mjs`, because svelte-check exits 0 when it crashes (a missing TS 7 included), and the wrapper fails any run without the `COMPLETED` summary line (`svelteCheck.test.ts`).
+- **Type-checking runs on TypeScript 7 through `svelte-check --tsgo`, and TypeScript 6 stays installed on purpose.** `typescript` stays on 6 because typescript-eslint 8.76 requires `<6.1.0` (typescript-eslint#10940); svelte-check 4.8 accepts 7.1. TS 7 is the alias `@typescript/native`. TypeScript 7.1 reads `.svelte` files through `@sveltejs/ts-content-mapper` (`contentMappers` in `tsconfig.json`); `--tsgo` blanks the ambient `*.svelte` module in `node_modules/svelte/types/index.d.ts` on purpose, so ESLint sees no type for an imported component: that is the reason for the exception in `eslint.config.js`, and `npm ci` restores the file. Remove none of the three packages. `npm run check` goes through `scripts/svelte-check.mjs`, because svelte-check exits 0 when it crashes (a missing TS 7 included), and the wrapper fails any run without the `COMPLETED` summary line (`svelteCheck.test.ts`).
 
 ### A second copy of the repo inside the repo folder stalls `npm run check`
 

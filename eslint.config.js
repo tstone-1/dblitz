@@ -79,8 +79,11 @@ export default tseslint.config(
     // imported into another .svelte file, so callbacks passed as props read as
     // `any`. svelte-check types those props; these rules would only report the
     // parser's blind spot.
+    // svelte-check --tsgo on TypeScript 7.1 blanks the ambient '*.svelte' module
+    // in node_modules/svelte, so `typeof import("./X.svelte")` reads as `any` too.
     files: ["**/*.svelte"],
     rules: {
+      "@typescript-eslint/no-redundant-type-constituents": "off",
       "@typescript-eslint/no-unsafe-assignment": "off",
       "@typescript-eslint/no-unsafe-member-access": "off",
       "@typescript-eslint/no-unsafe-call": "off",

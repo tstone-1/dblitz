@@ -13,6 +13,10 @@ Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
   program that opened it. They could enable remote debugging or change the
   browser runtime or profile. Administrator policies still apply.
 
+### Changed
+
+- Type checking runs on TypeScript 7.1.
+
 ## [26.12.3] - 2026-12-12
 
 ### Fixed
