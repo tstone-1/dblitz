@@ -32,7 +32,7 @@ heading disagree, so rename them in the same commit.
 
 - *Node is pinned to 26, and `@types/node` with it* — `.nvmrc` is the one source CI reads; bump `.nvmrc` and `@types/node` together or not at all.
 - *A green local gate can be measured against the wrong dependency* — `node_modules` drifts from the lockfile and nothing fails; `npm ci` after pulling a lockfile change.
-- *Type-checking runs on TypeScript 7 through `svelte-check --tsgo`* — TS 6 stays installed on purpose; the wrapper fails a svelte-check run that crashed with exit 0.
+- *Type-checking runs on TypeScript 7 through `svelte-check --tsgo`* — TS 6 stays installed on purpose; the wrapper fails a svelte-check run that exits 0 without finishing.
 - *A second copy of the repo inside the repo folder stalls `npm run check`* — four git worktrees in a gitignored folder inside the repo made the type-check hang; remove each once merged.
 - *Vitest's global environment is `node`* — DOM tests opt in per file with a `@vitest-environment jsdom` pragma.
 - *A green gate on one OS says nothing about a `cfg`-gated symbol on another* — 26.8.1 failed on Linux over an import only Windows/macOS used; annotate types on every `cfg` arm, check the other OS before tagging.
