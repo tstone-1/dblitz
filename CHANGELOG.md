@@ -5,7 +5,7 @@ All notable changes to dblitz will be documented in this file.
 Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 (e.g., `26.4.0` = first April 2026 release).
 
-## [26.12.4] - Unreleased
+## [26.12.4] - 2026-12-23
 
 ### Fixed
 
@@ -16,6 +16,7 @@ Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 ### Changed
 
 - Type checking runs on TypeScript 7.1.
+- Routine dependency updates, Tauri 2.13.1 and rustls 0.23.49 among them.
 
 ## [26.12.3] - 2026-12-12
 
