@@ -391,6 +391,7 @@ the `json` feature of the `duckdb` crate, because extension autoinstall is off.
 
 - DuckDB compares integer and DECIMAL filter bounds in exact decimal units. Bind DECIMAL bounds in fixed-point notation, since DuckDB can reject an equivalent exponent spelling before scaling. SQLite compares stored integers against exact bounds on numeric-affinity and untyped columns. STRICT ANY retains its separate storage-class semantics.
 - Excel has a 15-significant-digit numeric precision limit. Export keeps longer exact DuckDB decimals as text. SQLite SQL results infer ANY columns from actual cell types; Browse preserves mixed ANY values as text.
+- **Excel refuses a whole workbook over one number of more than 254 characters, and `rust_xlsxwriter` up to 0.107.0 writes `1e300` as 301 digits without reporting anything** (jmcnamara/rust_xlsxwriter#253, fixed on its `main`, not released on 2026-12-29). `fits_excel_number` in `export.rs` sends those cells out as text. Checked in Excel 16.0 on 2026-12-29: without it the workbooks of both engines are refused, with it both open. The test `the_writer_still_spells_out_long_numbers` pins the writer's fault and fails with the release that fixes it; the check goes then (BACKLOG.md).
 
 ### `dblitz` is a strict read-only SQLite viewer
 

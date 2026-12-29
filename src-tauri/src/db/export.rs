@@ -131,7 +131,7 @@ fn classify_cell(numeric: bool, val: &str) -> CellValue {
         // A plain integer reaching this branch exceeded i64. DuckDB's UBIGINT
         // and HUGEINT values must retain every digit. Only a decimal or
         // exponent spelling can be a floating-point value here.
-        if n.is_finite() && val.contains(['.', 'e', 'E']) {
+        if n.is_finite() && val.contains(['.', 'e', 'E']) && fits_excel_number(n) {
             CellValue::Number(n)
         } else {
             CellValue::Text
@@ -139,6 +139,19 @@ fn classify_cell(numeric: bool, val: &str) -> CellValue {
     } else {
         CellValue::Text
     }
+}
+
+/// The longest number Excel reads in a cell, in characters, the sign included.
+const EXCEL_MAX_NUMBER_CHARS: usize = 254;
+
+/// Whether the workbook can hold `n` as a number. `rust_xlsxwriter` writes
+/// every number without an exponent, so `1e300` takes 301 characters, and Excel
+/// refuses the whole file over one that is too long. The writer reports
+/// nothing. Fixed upstream after 0.107.0 (jmcnamara/rust_xlsxwriter#253):
+/// `the_writer_still_spells_out_long_numbers` fails with the release that has
+/// the fix, and this check goes then.
+fn fits_excel_number(n: f64) -> bool {
+    n.to_string().len() <= EXCEL_MAX_NUMBER_CHARS
 }
 
 /// Excel retains 15 significant decimal digits. DuckDB renders DECIMAL in
@@ -846,5 +859,96 @@ mod fidelity {
                 check_workbook(&book.path);
             }
         }
+    }
+
+    /// Excel refuses a whole workbook over one number of more than 254
+    /// characters, and the writer reports nothing. Both engines, through SQL and
+    /// the real export, read back from the saved file.
+    #[test]
+    fn a_number_too_long_for_excel_is_text_and_its_neighbours_stay_numbers() {
+        let sql = "SELECT 1e300 AS a, -1e300 AS b, 1e-300 AS c, -1e-300 AS d, 1e254 AS e, \
+                   1e-253 AS f, 1e253 AS g, 1e-252 AS h, 42.5 AS i";
+        let expected = [
+            (1e300, false),
+            (-1e300, false),
+            (1e-300, false),
+            (-1e-300, false),
+            (1e254, false),
+            (1e-253, false),
+            (1e253, true),
+            (1e-252, true),
+            (42.5, true),
+        ];
+        let temp = tempfile::tempdir().unwrap();
+        let sqlite = temp.path().join("sample.sqlite");
+        rusqlite::Connection::open(&sqlite)
+            .unwrap()
+            .execute_batch("CREATE TABLE t(x)")
+            .unwrap();
+        let state = db::DbState::new();
+        db::open_database(&state, sqlite.to_str().unwrap()).unwrap();
+        let from_sqlite = db::execute_sql(&state, sql);
+        db::close_database(&state);
+        let csv = temp.path().join("one.csv");
+        std::fs::write(&csv, "id\n1\n").unwrap();
+        let from_duckdb = pq::ParquetSession::open(csv.to_str().unwrap())
+            .unwrap()
+            .execute_sql(sql, &std::sync::atomic::AtomicU64::new(0));
+
+        for (engine, result) in [("SQLite", from_sqlite), ("DuckDB", from_duckdb)] {
+            assert_eq!(result.error, None, "{engine}");
+            let rows: Vec<Vec<String>> = result
+                .rows
+                .into_iter()
+                .map(|r| r.into_iter().map(Option::unwrap).collect())
+                .collect();
+            let types = export_types(result.column_types, engine == "DuckDB");
+            let book = export_to_xlsx(&result.columns, &rows, &types, temp.path()).unwrap();
+            let mut zip = zip::ZipArchive::new(std::fs::File::open(&book.path).unwrap()).unwrap();
+            let mut xml = |name| {
+                let mut s = String::new();
+                zip.by_name(name).unwrap().read_to_string(&mut s).unwrap();
+                s
+            };
+            let sheet = xml("xl/worksheets/sheet1.xml");
+            let strings = xml("xl/sharedStrings.xml");
+            for (column, (value, is_number)) in ('A'..).zip(expected) {
+                let at = format!("{engine} {column}2 ({value:e})");
+                let (_, cell) = sheet
+                    .split_once(&format!(r#"<c r="{column}2""#))
+                    .unwrap_or_else(|| panic!("{at}: no cell"));
+                let (attributes, rest) = cell.split_once("><v>").unwrap();
+                let stored = rest.split_once("</v>").unwrap().0;
+                assert_eq!(attributes.is_empty(), is_number, "{at}: {attributes}");
+                let text = if is_number {
+                    assert!(stored.len() <= 254, "{at}: {} characters", stored.len());
+                    stored
+                } else {
+                    let item = strings
+                        .split("<si><t>")
+                        .nth(stored.parse::<usize>().unwrap() + 1);
+                    item.unwrap().split_once("</t>").unwrap().0
+                };
+                assert_eq!(text.parse::<f64>().unwrap(), value, "{at}");
+            }
+        }
+    }
+
+    /// Not a wish: this pins the defect `fits_excel_number` works around. When it
+    /// fails after an update of the writer, remove that function and expect all
+    /// nine values above as numbers.
+    #[test]
+    fn the_writer_still_spells_out_long_numbers() {
+        let mut book = rust_xlsxwriter::Workbook::new();
+        book.add_worksheet().write_number(0, 0, 1e300).unwrap();
+        let bytes = std::io::Cursor::new(book.save_to_buffer().unwrap());
+        let mut sheet = String::new();
+        zip::ZipArchive::new(bytes)
+            .unwrap()
+            .by_name("xl/worksheets/sheet1.xml")
+            .unwrap()
+            .read_to_string(&mut sheet)
+            .unwrap();
+        assert!(sheet.contains(&format!("<v>1{}</v>", "0".repeat(300))));
     }
 }

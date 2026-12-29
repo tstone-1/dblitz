@@ -5,6 +5,19 @@ All notable changes to dblitz will be documented in this file.
 Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 (e.g., `26.4.0` = first April 2026 release).
 
+## [26.12.5] - Unreleased
+
+### Fixed
+
+- An Excel export with a very large or very small number, such as `1e300` or `1e-300`, can
+  be opened again. Excel refused the whole workbook because of one such cell. These numbers,
+  from about 1e254 up and 1e-253 down, are now exported as text; all others stay numbers.
+
+### Security
+
+- `zbus` 5.19.1 fixes RUSTSEC-2026-0724 on Linux: a D-Bus message with an unknown header
+  field could stop "show in file manager" from working until dblitz was restarted.
+
 ## [26.12.4] - 2026-12-23
 
 ### Fixed
