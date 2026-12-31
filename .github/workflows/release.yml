@@ -181,6 +181,8 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
           See [CHANGELOG.md](https://github.com/tstone-1/dblitz/blob/main/CHANGELOG.md) for details.
 
+          **Windows prerequisite.** The installed and portable versions of dblitz use the Microsoft Visual C++ v14 runtime. If Windows reports that `MSVCP140.dll` is missing, install the Visual C++ Redistributable for [x64](https://aka.ms/vc14/vc_redist.x64.exe) or [ARM64](https://aka.ms/vc14/vc_redist.arm64.exe), then open dblitz again.
+
           **Windows** - take the `x64-setup.exe`, or the portable `dblitz.exe`; on Windows on ARM, the `arm64-setup.exe` or `dblitz-arm64.exe`. All of them are code-signed; the publisher reads *Open Source Developer Timo Stein*. The certificate is new, so SmartScreen can still warn on first launch: choose *More info*, check the publisher, then *Run anyway*. There is no `.msi` after 26.10.0: if you installed dblitz from one, uninstall it once in Windows *Settings* > *Apps* and install the `-setup.exe`. See the [code signing policy](https://github.com/tstone-1/dblitz#code-signing-policy).
           NOTES
           if ! gh release view "$GITHUB_REF_NAME" --json tagName > /dev/null; then

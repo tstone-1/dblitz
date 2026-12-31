@@ -917,7 +917,11 @@ To overwrite a pre-existing non-brew install, use `brew install --cask --force d
         Get-AuthenticodeSignature .\dblitz.exe, .\dblitz-arm64.exe, .\dblitz_*-setup.exe |
           Format-List Path, Status, @{n='Signer';e={$_.SignerCertificate.Subject}}
         ```
-  - [ ] Run exe from build output to verify it works
+  - [ ] Verify the installed and portable programs on a clean Windows image with
+        WebView2 and the Microsoft Visual C++ v14 Redistributable. The hosted
+        runner has the C++ runtime already. Both the 26.12.4 and 26.12.5 x64
+        releases import `MSVCP140.dll`, and the 26.12.5 installer can finish
+        successfully on a machine where the program cannot start without it.
   - [ ] Open a .sqlite file via double-click (file association test)
   - [ ] Open a new `.sqlite` fixture outside `%TEMP%` with the installed copy
         and check its jump list. Windows omits files opened from `%TEMP%`, and
