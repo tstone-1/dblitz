@@ -181,8 +181,6 @@ jobs:
           cat > "$RUNNER_TEMP/notes.md" <<'NOTES'
           See [CHANGELOG.md](https://github.com/tstone-1/dblitz/blob/main/CHANGELOG.md) for details.
 
-          **Windows prerequisite.** The installed and portable versions of dblitz use the Microsoft Visual C++ v14 runtime. If Windows reports that `MSVCP140.dll` is missing, install the Visual C++ Redistributable for [x64](https://aka.ms/vc14/vc_redist.x64.exe) or [ARM64](https://aka.ms/vc14/vc_redist.arm64.exe), then open dblitz again.
-
           **Windows** - take the `x64-setup.exe`, or the portable `dblitz.exe`; on Windows on ARM, the `arm64-setup.exe` or `dblitz-arm64.exe`. All of them are code-signed; the publisher reads *Open Source Developer Timo Stein*. The certificate is new, so SmartScreen can still warn on first launch: choose *More info*, check the publisher, then *Run anyway*. There is no `.msi` after 26.10.0: if you installed dblitz from one, uninstall it once in Windows *Settings* > *Apps* and install the `-setup.exe`. See the [code signing policy](https://github.com/tstone-1/dblitz#code-signing-policy).
           NOTES
           if ! gh release view "$GITHUB_REF_NAME" --json tagName > /dev/null; then
@@ -632,6 +630,26 @@ jobs:
           }
           scripts/verify-signature.ps1 -Signer $signer -Path $installed.FullName
           if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          # Neither program may need the Visual C++ Redistributable. Read from
+          # the import tables, because the runner has the runtime installed and
+          # starting the program here would not show that it is needed.
+          $program = ($installed | Where-Object Name -eq "$name.exe").FullName
+          node scripts/check-windows-imports.mjs $portable $program
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          # The installed program opens its window.
+          $app = Start-Process $program -PassThru
+          $deadline = (Get-Date).AddSeconds(60)
+          while (-not $app.HasExited -and $app.MainWindowHandle -eq 0 -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+            $app.Refresh()
+          }
+          if ($app.HasExited) { Write-Output "::error::the installed program ended at start (exit code $($app.ExitCode))"; exit 1 }
+          $window = $app.MainWindowHandle
+          $app.Kill()
+          if ($window -eq 0) { Write-Output '::error::the installed program opened no window within 60 seconds'; exit 1 }
+          Write-Output 'the installed program opened its window'
 
           # For the record only: the NSIS plugin DLLs the installer unpacks
           # into a temporary folder while it runs. They are NSIS's and Tauri's

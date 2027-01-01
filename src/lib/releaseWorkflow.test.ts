@@ -548,6 +548,11 @@ describe("required commands belong to their own job and step", () => {
     ["backend", "Clippy", "cargo clippy --all-targets --all-features -- -D warnings"],
     ["backend", "Build native smoke binary", "npx tauri build --debug --no-bundle"],
     ["backend", "Check native webview cells", "node scripts/smoke-test.mjs --native"],
+    [
+      "backend",
+      "Check the program needs no Visual C++ Redistributable",
+      "node scripts/check-windows-imports.mjs src-tauri/target/debug/dblitz.exe",
+    ],
     ["backend", "Tests", "cargo test"],
     [
       "smoke",
@@ -561,6 +566,8 @@ describe("required commands belong to their own job and step", () => {
     ["quality", "Run quality gate", "npm run quality"],
     ["build", win, "scripts/verify-signature.ps1 -Signer $signer -Path $setup, $portable"],
     ["build", win, "scripts/verify-signature.ps1 -Signer $signer -Path $installed.FullName"],
+    ["build", win, "node scripts/check-windows-imports.mjs $portable $program"],
+    ["build", win, "$app = Start-Process $program -PassThru"],
     ["build", mac, 'xcrun stapler validate "$APP"'],
     [
       "build",

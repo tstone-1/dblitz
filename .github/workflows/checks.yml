@@ -163,6 +163,12 @@ jobs:
         if: matrix.os == 'windows-latest' || matrix.os == 'macos-latest'
         run: node scripts/smoke-test.mjs --native
 
+      # The smoke test above passes without this: the runner has the Visual
+      # C++ runtime installed, so a program that needs it starts there.
+      - name: Check the program needs no Visual C++ Redistributable
+        if: matrix.os == 'windows-latest'
+        run: node scripts/check-windows-imports.mjs src-tauri/target/debug/dblitz.exe
+
   # Keep the independent WebDriver path for Linux. It exercises IPC but
   # removing connect-src did not break it (measured 2026-08-05).
   smoke:

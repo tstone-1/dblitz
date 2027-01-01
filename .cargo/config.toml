@@ -1,0 +1,12 @@
+# Cargo settings every build of dblitz needs. Cargo reads this file and, over it,
+# src-tauri/.cargo/config.toml, which is gitignored and holds one machine's choices.
+
+# Link the Visual C++ runtime into the program, on x64 and ARM64. Tauri's build
+# script already does that for vcruntime140.dll, but not for the C++ standard
+# library: `cc` compiled DuckDB with -MD, so dblitz.exe imported MSVCP140.dll
+# and did not start on a Windows without the Visual C++ Redistributable
+# (through 26.12.5). With crt-static `cc` passes -MT instead.
+# A RUSTFLAGS environment variable replaces this line without a word;
+# scripts/check-windows-imports.mjs fails a build that lost it.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

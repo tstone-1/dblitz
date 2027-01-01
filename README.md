@@ -364,10 +364,9 @@ also install from the [Homebrew tap](https://github.com/tstone-1/homebrew-dblitz
 brew install --cask tstone-1/dblitz/dblitz
 ```
 
-**Windows prerequisite.** The installed and portable versions of dblitz use the
-Microsoft Visual C++ v14 runtime. If Windows reports that `MSVCP140.dll` is missing,
-install the Visual C++ Redistributable for [x64](https://aka.ms/vc14/vc_redist.x64.exe)
-or [ARM64](https://aka.ms/vc14/vc_redist.arm64.exe), then open dblitz again.
+**Windows prerequisite, 26.12.5 and earlier.** If Windows reports that `MSVCP140.dll`
+is missing, update to a later release. Those include the Microsoft Visual C++ runtime, in
+the installed and in the portable version.
 
 **Windows** releases after 26.10.0 are code-signed: the publisher reads *Open
 Source Developer Timo Stein*. The certificate is new, so Windows can still show

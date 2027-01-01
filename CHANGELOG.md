@@ -5,6 +5,15 @@ All notable changes to dblitz will be documented in this file.
 Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
 (e.g., `26.4.0` = first April 2026 release).
 
+## [27.1.0] - Unreleased
+
+### Fixed
+
+- On Windows, dblitz starts on a computer without the Microsoft Visual C++ Redistributable.
+  The installer used to finish there, and dblitz then stopped with "MSVCP140.dll was not
+  found". The runtime is now part of the program, in the installed and in the portable
+  version, on x64 and ARM64.
+
 ## [26.12.5] - 2026-12-31
 
 ### Fixed
