@@ -14,6 +14,11 @@ Versioning follows [CalVer](https://calver.org/) using `YY.M.MICRO` format
   found". The runtime is now part of the program, in the installed and in the portable
   version, on x64 and ARM64.
 
+### Security
+
+- Updated `zbus` to 5.19.3 on Linux for RUSTSEC-2026-0752. The deadlock affects
+  D-Bus services. dblitz uses `zbus` only as a client to show files in the file manager.
+
 ## [26.12.5] - 2026-12-31
 
 ### Fixed
