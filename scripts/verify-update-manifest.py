@@ -14,21 +14,21 @@ def verify(directory: Path, version: str, config: Path) -> None:
         raise ValueError(f"latest.json version must be {version}")
     assets = {asset["name"]: asset for asset in json.loads((directory / "assets.json").read_bytes())}
     platforms = manifest["platforms"]
-    required = {
+    expected = {
         "darwin-aarch64": f"dblitz_{version}_aarch64.app.tar.gz",
         "darwin-x86_64": f"dblitz_{version}_x64.app.tar.gz",
         "windows-aarch64": f"dblitz_{version}_arm64-setup.exe",
         "windows-x86_64": f"dblitz_{version}_x64-setup.exe",
         "linux-x86_64": f"dblitz_{version}_amd64.AppImage",
     }
-    if missing := required.keys() - platforms.keys():
-        raise ValueError(f"missing updater platforms: {sorted(missing)}")
-    expected = dict(required)
-    for platform, name in required.items():
+    for platform, name in list(expected.items()):
         suffix = {"darwin": "app", "windows": "nsis", "linux": "appimage"}[platform.split("-")[0]]
         expected[f"{platform}-{suffix}"] = name
     expected["linux-x86_64-deb"] = f"dblitz_{version}_amd64.deb"
     expected["linux-x86_64-rpm"] = f"dblitz-{version}-1.x86_64.rpm"
+
+    if missing := expected.keys() - platforms.keys():
+        raise ValueError(f"missing updater platforms: {sorted(missing)}")
 
     with TemporaryDirectory() as scratch:
         public_key = Path(scratch) / "minisign.pub"

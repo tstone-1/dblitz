@@ -27,8 +27,8 @@ const PUBKEY_PLACEHOLDER = "REPLACE_WITH_TAURI_SIGNER_PUBLIC_KEY";
 /**
  * The updater's correctness depends on three files agreeing, and each fails
  * silently in its own way: a missing pubkey fails only on a user's machine, a
- * missing permission fails only at runtime in a packaged build, and a parallel
- * release matrix drops a platform from `latest.json` with nothing erroring.
+ * missing permission fails only at runtime in a packaged build, and an upload
+ * can succeed even when a platform is absent from `latest.json`.
  * These are cheap file assertions precisely because the real feedback loop is
  * a published release nobody can update from.
  */
@@ -82,40 +82,37 @@ describe("updater configuration", () => {
   });
 });
 
-/**
- * The release workflow is the other half of the updater, and its two
- * updater-specific settings both fail silently when absent.
- */
 describe("release workflow updater wiring", () => {
-  const workflow = readText(".github/workflows/release.yml");
+  const workflow = readText(".github/workflows/release.yml")
+    .split("\n")
+    .filter((line) => !line.trimStart().startsWith("#"))
+    .join("\n");
+  const build = workflow.slice(workflow.indexOf("\n  build:"), workflow.indexOf("\n  publish:"));
 
-  it("serializes the build matrix", () => {
-    // tauri-action builds latest.json by read-modify-write against the release
-    // asset: download the existing one, merge this platform's entries, delete
-    // it, re-upload. dblitz has FIVE legs, two macOS and two Windows,
-    // so parallel runs can both read the pre-merge state and the later upload
-    // silently drops the earlier platform's entry. Nothing fails; the release
-    // just quietly updates one platform.
-    //
-    // Comment lines are left out, and the setting is read from the build
-    // job's `strategy:`: two comments in the workflow quote `max-parallel: 1`,
-    // and a match over the raw text stayed green with the setting deleted.
-    const build = workflow.slice(workflow.indexOf("\n  build:"), workflow.indexOf("\n  publish:"));
-    const code = build
-      .split("\n")
-      .filter((line) => !line.trimStart().startsWith("#"))
-      .join("\n");
-    expect(code).toMatch(
-      /^ {4}strategy:\n {6}fail-fast: false\n {6}max-parallel: 1\n {6}matrix:$/m,
-    );
+  it("allows parallel builds and waits for the entire matrix before publishing", () => {
+    expect(build).toMatch(/^ {4}strategy:\n {6}fail-fast: false\n {6}matrix:$/m);
+    expect(build).not.toMatch(/^ +max-parallel:/m);
+    const targets = [
+      ...build.matchAll(/^ {10}- os: (.+)\n {12}target: (.+)\n {12}signs-windows: false$/gm),
+    ];
+    expect(new Set(targets.map(([, os, target]) => `${os}/${target}`)).size).toBe(3);
+    expect(workflow).toMatch(/^ {2}publish:\n {4}needs: build$/m);
+  });
+
+  it("uses the action's manifest retries without retrying signing failures", () => {
+    const upload = build
+      .split(/\n {6}- /)
+      .find((step) => step.includes("uses: tauri-apps/tauri-action@"));
+    expect(upload).toContain("releaseId: ${{ needs.create-release.outputs.release_id }}");
+    expect(upload).not.toMatch(/^ +retryAttempts:/m);
   });
 
   it("passes the signing key to the build", () => {
     // Without these, tauri-action logs "Signature not found for the updater
     // JSON. Skipping upload..." and SUCCEEDS. The release ships with installers
     // and no manifest, and the only symptom is users never updating.
-    expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY:");
-    expect(workflow).toContain("TAURI_SIGNING_PRIVATE_KEY_PASSWORD:");
+    expect(build).toContain("TAURI_SIGNING_PRIVATE_KEY:");
+    expect(build).toContain("TAURI_SIGNING_PRIVATE_KEY_PASSWORD:");
   });
 
   it("refuses to publish a release whose manifest is missing a platform", () => {
@@ -130,6 +127,7 @@ describe("release workflow updater wiring", () => {
     expect(check).toBeGreaterThan(-1);
     expect(flip).toBeGreaterThan(check);
     const verify = publish.slice(check, flip);
+    expect(verify).not.toMatch(/^ +(?:if|continue-on-error):/m);
     expect(verify).toContain(
       'python3 scripts/verify-update-manifest.py manifest "${GITHUB_REF_NAME#v}" src-tauri/tauri.conf.json',
     );

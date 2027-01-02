@@ -484,7 +484,7 @@ Monday (see *Expected `cargo audit` noise*). All four are pinned and bounded;
 `updaterConfig.test.ts` and `windowsSigning.test.ts` fail on any drift.
 
 Those tests read the workflow text, so a loose match passes with the setting
-gone: `max-parallel: 1` survived its deletion because two comments quote it,
+gone: `max-parallel: 1` survived its deletion because two comments quoted it,
 the Apple step's `exit 1` because the slice ran on into the Windows steps, the
 verify step's `||` turned `&&` because only a fragment of the condition was
 matched, and the release's `cancel-in-progress: false` set to `true` because
@@ -543,7 +543,7 @@ gh run rerun <run id> --failed
 
 ### Every job has a `timeout-minutes` with its observed maximum
 
-- **Every job has a `timeout-minutes` with its observed maximum in a comment next to it**, so an infinite hang costs minutes rather than six hours. The release `build` legs are 90 minutes each and `max-parallel: 1`, so the job as a whole can legitimately take five times one leg, one per platform.
+- **Every job has a `timeout-minutes` with its observed maximum in a comment next to it**, so an infinite hang costs minutes rather than six hours. Each release build has 90 minutes. The two Windows builds run in sequence while the macOS and Linux builds can run concurrently.
 
 ### Every workflow defaults to `permissions: contents: read`
 
@@ -551,7 +551,7 @@ gh run rerun <run id> --failed
 
 ### `release.yml`'s concurrency group is the workflow, not the ref
 
-- **`release.yml`'s concurrency group is `${{ github.workflow }}`, not the ref, with `cancel-in-progress: false`.** Each tag is its own ref, so a ref-scoped group would serialize nothing; two overlapping releases would then race the same `latest.json`.
+- **`release.yml`'s concurrency group is `${{ github.workflow }}`, not the ref, with `cancel-in-progress: false`.** Each tag is its own ref, so a ref-scoped group would serialize nothing; two overlapping releases could update the same Homebrew cask out of order. Each draft has its own `latest.json`.
 
 ### Linux jobs run on `ubuntu-24.04`, never `ubuntu-latest`
 
@@ -667,7 +667,7 @@ open alerts were measured on before treating them as live.
 
 ### A long release run is not necessarily stuck
 
-- A full release run takes about two hours: 132 to 137 minutes for 26.10.0, 26.10.2 and 26.10.3 (measured 2026-10-29), because the build legs run one at a time (`max-parallel: 1`) and each compiles the bundled DuckDB. A cold Rust cache adds more. Confirm the active job step before treating a long run as stuck.
+- The 132 to 137 minutes measured for 26.10.0, 26.10.2 and 26.10.3 were for a serial matrix. Check the current step and the Certum queue. A cold build compiles DuckDB on each runner.
 
 ### The draft release needs the numeric `releaseId`
 
@@ -687,7 +687,7 @@ open alerts were measured on before treating them as live.
 
 - **The updater's minisign private key is the most safety-critical secret in this repo.** It lives in the maintainer's password manager and in the `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` repo secrets; the public key is committed in `tauri.conf.json`. It is a **dblitz-only** key — deliberately not shared with `screenpick`. Losing it permanently orphans every installed copy: a new key cannot sign for clients holding the old public key, so each user would have to reinstall by hand. It is unrelated to OS code signing and is not fixed by adding an Apple Developer ID. Never print, echo, or paste the private key into a tool call; custody and regeneration live in [BUILD.md](../BUILD.md#updater-signing-key).
 - **A release with no `latest.json` updates nobody, and looks green.** When the signing secret is missing or empty, `tauri-action` logs "Signature not found for the updater JSON. Skipping upload..." and still succeeds. The release ships with installers and no manifest, and the failure only surfaces as users silently never updating. The publish gate now requires the draft manifest. BUILD.md also checks the published copy.
-- **The release matrix must stay `max-parallel: 1`.** `tauri-action` builds `latest.json` by read-modify-write against the release asset, so parallel legs clobber each other's platform entries and produce a manifest that updates only some platforms. dblitz has five legs (two of them macOS, two Windows), so this bites harder here than in a two-leg repo. Before publishing, the job compares the updater key with the previous release and checks all five required platform mappings against the draft's asset inventory. It verifies the bytes for every advertised payload with Minisign and requires the signed version to match the tag. The GitHub CLI refuses `--slurp` with its built-in `--jq`: pipe the paginated response into external `jq` to combine the asset pages. The verifier was exercised against all seven payloads and twelve platform entries published for 26.11.0.
+- **Parallel uploads require a complete draft check.** [tauri-action v1.0.1](https://github.com/tauri-apps/tauri-action/pull/1358) retries a conflicting manifest merge three times. Setting `retryAttempts` also retries failed builds, including signing. Keep the default. The publish job checks all twelve entries against the draft inventory and compares the updater key with the previous release. Minisign 2 defaults to `.minisig2` for new keys, so fixture signing passes `-x` explicitly. It verifies the bytes for every advertised payload with Minisign and requires the signed version to match the tag. The GitHub CLI refuses `--slurp` with its built-in `--jq`: pipe the paginated response into external `jq` to combine the asset pages. The verifier was exercised against all seven payloads and twelve platform entries published for 26.11.0.
 - **Not every install can self-update, and the UI must not pretend otherwise.** The updater hands its payload to an installer, and neither a package-managed Linux install nor a standalone Windows exe has one that owns this copy. `InstallProvenance` in `updates.rs` enumerates all five artifacts and `self_update_supported` matches exhaustively, so a new artifact cannot inherit a default answer. Do not "fix" the gate by always offering the install. Pinned by `updates::tests::{macos_can_always_self_update, installed_windows_build_can_self_update, portable_windows_build_does_not_offer_install, linux_appimage_can_self_update, linux_deb_or_rpm_cannot_self_update}`.
 - **Windows provenance is read from the registry, not guessed from the path.** `windows_install_provenance` in `platform/windows.rs` compares the running executable's directory against the `InstallLocation` the NSIS installer recorded under `Software\Microsoft\Windows\CurrentVersion\Uninstall\dblitz` (HKCU per-user, HKLM per-machine; the value is stored **with** surrounding quotes, so it must be trimmed). Path identity is the test rather than the key merely existing: a user can have dblitz installed *and* be running a portable copy out of Downloads. Anything unreadable reports portable, because the two failure directions are not symmetric — wrongly claiming portable costs one manual download, while wrongly claiming installed runs the NSIS installer, which cannot find the standalone exe and instead creates a *second*, installed copy at the new version while the file the user launches stays old. The last segment of that key is `productName` and nothing at build time couples them (`uninstall_key_tracks_the_bundle_product_name`).
 - **`updates.rs` is deliberately pure** — no `tauri::` imports, no env reads, no `cfg!`, no registry access. Everything host-dependent is resolved in `lib.rs` and arrives as one `InstallProvenance`, which is what lets the Linux *and* Windows gates be unit-tested from any machine. Keep it that way. The `allow(dead_code)` on the enum is there because every build constructs exactly one variant; the tests construct all five.

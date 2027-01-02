@@ -201,10 +201,13 @@ with the committed placeholder produces artifacts no client can verify.
   is only ever acceptable in a throwaway local test build.
   `src/lib/updaterConfig.test.ts` asserts both the https endpoint and the absence
   of that flag.
-- **The release matrix must stay `max-parallel: 1`.** `tauri-action` builds
-  `latest.json` by read-modify-write against the release asset, so parallel legs
-  clobber each other's platform entries. Nothing fails; the manifest is just
-  incomplete. Also asserted by `updaterConfig.test.ts`.
+- **Only the two Windows builds share the Certum signing queue.** Both Macs
+  and Linux can build alongside them. Leave `retryAttempts` unset. Since
+  [tauri-action v1.0.1](https://github.com/tauri-apps/tauri-action/pull/1358)
+  the action retries a conflicting manifest merge three times by default.
+  An explicit retry count also retries failed builds, including signing.
+  Before publishing, verify all twelve entries and seven signed payloads on
+  the draft. A successful upload alone does not prove the merge is complete.
 
 ### Verifying the updater locally
 

@@ -21,20 +21,25 @@ class UpdateManifestTest(unittest.TestCase):
         self.generated_key("sample")
         assets = []
         self.platforms = {}
-        for platform, suffix in [
-            ("darwin-aarch64", "aarch64.app.tar.gz"), ("darwin-x86_64", "x64.app.tar.gz"),
-            ("windows-aarch64", "arm64-setup.exe"), ("windows-x86_64", "x64-setup.exe"),
-            ("linux-x86_64", "amd64.AppImage"),
+        for platform, name, bundle in [
+            ("darwin-aarch64", f"dblitz_{self.version}_aarch64.app.tar.gz", "app"),
+            ("darwin-x86_64", f"dblitz_{self.version}_x64.app.tar.gz", "app"),
+            ("windows-aarch64", f"dblitz_{self.version}_arm64-setup.exe", "nsis"),
+            ("windows-x86_64", f"dblitz_{self.version}_x64-setup.exe", "nsis"),
+            ("linux-x86_64", f"dblitz_{self.version}_amd64.AppImage", "appimage"),
+            ("linux-x86_64-deb", f"dblitz_{self.version}_amd64.deb", None),
+            ("linux-x86_64-rpm", f"dblitz-{self.version}-1.x86_64.rpm", None),
         ]:
-            name = f"dblitz_{self.version}_{suffix}"
             path = self.root / name
             path.write_text(f"synthetic {platform}", encoding="utf-8")
-            subprocess.run(["minisign", "-S", "-s", str(self.root / "sample.key"), "-m", str(path),
+            subprocess.run(["minisign", "-S", "-s", str(self.root / "sample.key"), "-m", str(path), "-x", f"{path}.minisig",
                             "-t", f"version:{self.version}"], check=True, capture_output=True)
             url = f"https://api.example.invalid/assets/{len(assets) + 1}"
             assets.append({"name": name, "url": url, "browser_download_url": f"https://example.invalid/{name}"})
             signature = base64.b64encode(Path(f"{path}.minisig").read_bytes()).decode()
             self.platforms[platform] = {"url": url, "signature": signature}
+            if bundle:
+                self.platforms[f"{platform}-{bundle}"] = self.platforms[platform].copy()
         (self.root / "assets.json").write_text(json.dumps(assets), encoding="utf-8")
 
     def generated_key(self, name):
@@ -71,9 +76,12 @@ class UpdateManifestTest(unittest.TestCase):
             self.check()
 
     def test_rejects_a_missing_platform(self):
-        del self.platforms["darwin-aarch64"]
-        with self.assertRaisesRegex(ValueError, "missing updater platforms"):
-            self.check()
+        for platform, entry in self.platforms.copy().items():
+            with self.subTest(platform=platform):
+                del self.platforms[platform]
+                with self.assertRaisesRegex(ValueError, f"missing updater platforms: .*'{platform}'"):
+                    self.check()
+            self.platforms[platform] = entry
 
     def test_rejects_another_manifest_version(self):
         with self.assertRaisesRegex(ValueError, "latest.json version"):
@@ -86,7 +94,7 @@ class UpdateManifestTest(unittest.TestCase):
 
     def test_rejects_a_valid_signature_for_a_different_release(self):
         path = self.root / f"dblitz_{self.version}_x64-setup.exe"
-        subprocess.run(["minisign", "-S", "-s", str(self.root / "sample.key"), "-m", str(path),
+        subprocess.run(["minisign", "-S", "-s", str(self.root / "sample.key"), "-m", str(path), "-x", f"{path}.minisig",
                         "-t", "version:26.11.0"], check=True, capture_output=True)
         self.platforms["windows-x86_64"]["signature"] = base64.b64encode(Path(f"{path}.minisig").read_bytes()).decode()
         with self.assertRaisesRegex(ValueError, "wrong release version"):

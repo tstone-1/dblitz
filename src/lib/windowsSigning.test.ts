@@ -245,13 +245,14 @@ describe("release workflow Windows signing", () => {
 
 describe("everything that signs logs in one at a time, with the same client", () => {
   it("shares one concurrency group that cancels nothing", () => {
-    expect(build).toMatch(
-      /concurrency:\n {6}group: \$\{\{ matrix\.signs-windows && 'certum-signing' \|\| format\(/,
+    expect(build).toContain(
+      "    concurrency:\n" +
+        "      group: ${{ matrix.signs-windows && 'certum-signing' || format('release-build-{0}-{1}-{2}', github.run_id, matrix.os, matrix.target) }}\n" +
+        "      cancel-in-progress: false",
     );
     expect(rehearsal).toMatch(
       /^concurrency:\n {2}group: certum-signing\n {2}cancel-in-progress: false$/m,
     );
-    expect(build).toMatch(/group: .*certum-signing.*\n {6}cancel-in-progress: false/);
   });
 
   it("builds the same pinned commit of the signing client in both workflows", () => {

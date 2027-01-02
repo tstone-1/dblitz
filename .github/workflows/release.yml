@@ -38,8 +38,7 @@ permissions:
 #
 # `cancel-in-progress: false` because a release must never be cancelled halfway:
 # the draft would be left holding some platforms' installers and a latest.json
-# merged from only the legs that finished, which publishes green and updates
-# nobody on the missing platforms.
+# merged from only the legs that finished. Publish requires a complete draft.
 concurrency:
   group: ${{ github.workflow }}
   queue: max
@@ -197,15 +196,8 @@ jobs:
     needs: create-release
     strategy:
       fail-fast: false
-      # SERIAL, deliberately. tauri-action builds the updater's `latest.json` by
-      # read-modify-write against the release asset: download the existing one,
-      # merge this platform's entries, delete it, re-upload. That is not atomic.
-      # With five legs running at once — two of them macOS, two Windows — several can read the
-      # same pre-merge state, and the last upload wins, silently dropping the
-      # other platforms' entries. Nothing fails; the published release just
-      # quietly updates one platform. Serializing costs wall-clock and nothing
-      # else. `src/lib/updaterConfig.test.ts` asserts this stays in place.
-      max-parallel: 1
+      # Let Linux and both Macs run alongside one Windows build. The
+      # certum-signing group below queues the other Windows build.
       matrix:
         include:
           # `signs-windows` marks the two legs that sign with the Certum
@@ -250,8 +242,7 @@ jobs:
     # `certum-signing` and nothing in it is cancelled: both Windows legs and
     # `sign-rehearsal.yml`. Each Windows leg logs in once, minutes after the
     # other, and removes its session before it ends. The other legs get a
-    # group of their own each, so this adds no waiting to them:
-    # `max-parallel: 1` already runs them in turn.
+    # distinct group per OS and target, including both macos-latest targets.
     #
     # A concurrency group ends at the repository. The same certificate signs
     # other projects, and nothing here can see their runs: do not start a
@@ -264,8 +255,7 @@ jobs:
     # slowest). 4-10 min per leg warm. AGENTS.md warns that a cold cache alone can push a
     # release leg past 20 minutes, so this is deliberately generous -- it exists
     # to stop a hung notarization submission or a wedged runner, not to police
-    # build time. Note this bounds ONE leg: the matrix is max-parallel: 1, so
-    # the job's wall clock is up to five of these in series.
+    # build time. The timeout applies to each leg separately.
     timeout-minutes: 90
     permissions:
       # tauri-action uploads installers to the draft release; the DMG staple
@@ -497,6 +487,10 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
+          # tauri-action v1.0.1 retries the latest.json merge three times
+          # on conflict (#1358). Leave retryAttempts unset so a failed
+          # Windows build cannot trigger extra signing logins. The publish
+          # job verifies the complete manifest after all five uploads.
           # Upload to the draft by numeric id, not tag — a draft is invisible to
           # the get-release-by-tag endpoint tauri-action uses for `tagName`.
           releaseId: ${{ needs.create-release.outputs.release_id }}

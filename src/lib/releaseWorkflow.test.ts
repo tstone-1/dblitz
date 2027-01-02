@@ -22,8 +22,8 @@ const WORKFLOWS = [
 
 /**
  * The text with every comment line removed. The workflows explain themselves
- * in comments that quote the very settings the tests look for (`max-parallel:
- * 1` appears in two of them), so a match over the raw text survives deleting
+ * in comments that quote the very settings the tests look for,
+ * so a match over the raw text survives deleting
  * the setting.
  */
 function code(text: string): string {

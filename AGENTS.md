@@ -79,9 +79,9 @@ heading disagree, so rename them in the same commit.
 - *`DirectoryNotEmpty` from `libduckdb-sys` on Windows is the restored rust-cache* — rust-cache's cleanup strips files from `target/duckdb-sources`, `.complete` included; a script now removes that folder after the restore.
 - *Every `uses:` is pinned to a full commit SHA* — the release job holds every signing secret; Dependabot advances pins monthly, `tauri-action` in a group of its own.
 - *`dtolnay/rust-toolchain` is pinned to tag `v1`* — where `toolchain` is a required input, so the `with:` block is load-bearing.
-- *Every job has a `timeout-minutes` with its observed maximum* — release legs are 90 minutes each and run one at a time.
+- *Every job has a `timeout-minutes` with its observed maximum* — each build has 90 minutes. Only the two Windows builds share a signing queue.
 - *Every workflow defaults to `permissions: contents: read`* — write only for `create-release`, `build` and `publish`; `update-tap` has `permissions: {}`.
-- *`release.yml`'s concurrency group is the workflow, not the ref* — each tag is its own ref, so a ref group would let two releases race `latest.json`.
+- *`release.yml`'s concurrency group is the workflow, not the ref* — each tag is its own ref, so a ref group would let two releases race the Homebrew tap update.
 - *Linux jobs run on `ubuntu-24.04`, never `ubuntu-latest`* — the build image sets the glibc floor of the `.deb` and AppImage; `ubuntu-latest` moved to 26.04 in November 2026 unannounced, and a test now rejects it.
 - *The Linux build prerequisites live in one file* — `.github/tauri-linux-deps.txt`, read with an emptiness check at every apt site.
 - *The packaged-app smoke test, and exactly what it does not cover* — Linux WebDriver and native Windows and macOS checks compare rendered cells. A separate test checks both CSP endpoints.
@@ -98,10 +98,10 @@ heading disagree, so rename them in the same commit.
 - *The `preflight` job proves the tag names the version* — `scripts/release-preflight.mjs` checks CalVer, the five files and a dated CHANGELOG heading before the draft exists.
 - *A script's main-module guard is part of the gate* — a string-compared guard exited 0 having checked nothing; use `import.meta.main` and grep the OK line.
 - *The `Unreleased` heading form is safe here* — release notes are fixed text, never sliced from CHANGELOG; preflight requires a date on the tagged version.
-- *A long release run is not necessarily stuck* — a full run takes about two hours (legs run one at a time); confirm the active job step before treating it as hung.
+- *A long release run is not necessarily stuck* — check the active step and the Windows signing queue before treating a run as hung.
 - *The draft release needs the numeric `releaseId`* — GitHub's tag lookup returns 404 for a draft, so `tauri-action` takes the id from `create-release`.
 - *Expected `cargo audit` noise* — `audit.yml` runs it weekly and fails outside the documented transitive warnings, listed in the entry and held equal to the workflow by a test.
-- *In-app updater* — the minisign key is the most critical secret; a release without `latest.json` looks green; `max-parallel: 1`; new `AppConfig` fields need `#[serde(default)]`.
+- *In-app updater* — the minisign key is the most critical secret; parallel uploads require verification of all twelve draft entries; new `AppConfig` fields need `#[serde(default)]`.
 - *Distribution and the Homebrew tap* — a `v*` tag releases and `update-tap` bumps `tstone-1/homebrew-dblitz`; the cask keeps `auto_updates true`.
 - *macOS signing and notarization* — Developer ID shared with `screenpick` (a two-repo rotation); signing gates fail closed; the DMG is notarized separately.
 - *Windows code signing* — Certum certificate shared with `tpdf` and `screenpick`, applied by `ssign` from the `signing` environment; no MSI. Read BUILD.md first.
